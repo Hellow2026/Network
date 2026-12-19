@@ -25,10 +25,10 @@ tun-included-routes = %APPEND% {{{self_ip_b}}}/32
 # 信息面板：模块 -> 详情 -> 信息，点击「检查」按钮按组显示状态
 # ------------------------------------------------------------
 [Panel]
-同机回环状态 = title="同机回环状态",content="点击右上角检查，按组显示 WireGuard / 路由 / 策略 检查结果",style=info,script-name=同机回环检查,update-interval=60
+同机回环状态 = title="同机回环状态",content="点击右上角检查，正常只显示一行摘要",style=info,script-name=同机回环检查,update-interval=60
 
 [Script]
-# 检查脚本：调用 Surge 自身 HTTP API 读取当前配置与策略，生成按组显示的内容
+# 检查脚本：调用 Surge 自身 HTTP API 读取当前配置，正常只给一行摘要，异常才列出失败项
 同机回环检查 = type=generic,script-path={{{script_url}}},script-update-interval=86400,timeout=15
 
 # ------------------------------------------------------------
