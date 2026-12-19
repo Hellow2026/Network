@@ -32,7 +32,7 @@ private-key = {{{private_key_a}}}
 self-ip = 10.204.73.1
 mtu = 1280
 listen-port = 35481
-# 允许对端经隧道主动连入本设备（iOS 6.0.0+）
+# 允许对端经隧道主动连入本设备
 allow-peer-access = true
 # public-key = B 端公钥（与 private_key_b 配对；换私钥请同步更换）；allowed-ips = B 端网段
 peer = (public-key = /PxRqNYiJTsphUrpIC9FO3n5l1uIsfb0/ryLy7nN/zs=, allowed-ips = 10.7.0.1/32, endpoint = 127.0.0.1:35482, keepalive = 25)
@@ -45,7 +45,7 @@ mtu = 1280
 listen-port = 35482
 # 允许对端经隧道主动连入本设备
 allow-peer-access = true
-# 1-65535 全端口透传（iOS 6.1.0+）：对端发来的任意端口流量原样交给系统网络栈
+# 1-65535 全端口透传：对端发来的任意端口流量原样交给系统网络栈
 peer-passthrough-ports = 1-65535
 # public-key = A 端公钥（与 private_key_a 配对；换私钥请同步更换）；allowed-ips = A 端网段
 peer = (public-key = 8khs96UiV6i3b5nTmS9tcrq9jZI4Q3GIPR3ppOjlOlY=, allowed-ips = 10.204.73.1/32, endpoint = 127.0.0.1:35481, keepalive = 25)
