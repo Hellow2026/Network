@@ -4,7 +4,8 @@
 //   1. 读取当前配置，逐项检查（Proxy / Rule / WireGuard 段 / 路由）
 //   2. 全部通过 → 😋 𝓛𝓸𝓸𝓹𝓫𝓪𝓬𝓴 𝓞𝓚
 //   3. 缺 [WireGuard local-loop-a/b] 段（且由用户点按触发）→ 随机生成一对
-//      新 X25519 密钥，并通过 $httpAPI 直接写入 profile 对应的两个段，
+//      新 X25519 密钥 + 随机端口 / A 端地址 / MTU（10.7.0.1 固定），
+//      并通过 $httpAPI 直接写入 profile 对应的两个段，
 //      随后自动重载配置，提示去「策略」看 LocalLoop-A/B
 //   4. 缺 tun-included-routes 的 10.7.0.1/32 → 顺手补上
 //   5. 其它问题逐条列出 😅
@@ -63,11 +64,11 @@ function valueOf(block, key) {
 }
 
 function ok(content) {
-  return { title: "WG回环", content: content || "😋 𝓛𝓸𝓸𝓹𝓫𝓪𝓬𝓴 𝓞𝓚", style: "good", icon: "checkmark.circle.fill", "icon-color": "#34C759" };
+  return { title: "𝓦𝓰𝓛𝓸𝓸𝓹𝓫𝓪𝓬𝓴", content: content || "😋 𝓛𝓸𝓸𝓹𝓫𝓪𝓬𝓴 𝓞𝓚", style: "good", icon: "checkmark.circle.fill", "icon-color": "#34C759" };
 }
 function bad(fails) {
   return {
-    title: "WG回环 · " + fails.length + " 项异常",
+    title: "𝓦𝓰𝓛𝓸𝓸𝓹𝓫𝓪𝓬𝓴 · " + fails.length + " 项异常",
     content: fails.map(function (f) { return "😅 " + f; }).join("\n"),
     style: "error", icon: "exclamationmark.triangle.fill", "icon-color": "#FF3B30"
   };
@@ -76,31 +77,39 @@ function done4(out) {
   $done({ title: out.title, content: out.content, style: out.style, icon: out.icon, "icon-color": out["icon-color"] });
 }
 
-var SELF_IP_A = "10.204.73.1";
-var SELF_IP_B = "10.7.0.1";
-var PORT_A = "35481";
-var PORT_B = "35482";
-var MTU = "1280";
+var SELF_IP_B = "10.7.0.1";   // 固定：回环目标（[Rule] / tun-included-routes 里写死的）
 
-function buildSectionA(ka, pubB) {
+// 每次生成都随机：A 端隧道内地址、两边监听端口、MTU
+function randInt(lo, hi) {
+  var span = hi - lo + 1;
+  var lim = Math.floor(4294967296 / span) * span;
+  var b = new Uint32Array(1);
+  do { crypto.getRandomValues(b); } while (b[0] >= lim);
+  return lo + (b[0] % span);
+}
+function randSelfIpA() { return "10." + randInt(200, 250) + "." + randInt(1, 254) + "." + randInt(2, 254); }
+function randPort() { return String(randInt(40000, 60000)); }
+function randMtu() { return String(1280 + randInt(0, 6) * 10); }   // 1280..1340
+
+function buildSectionA(ka, pubB, ipA, portA, portB, mtu) {
   return [
     "private-key = " + ka,
-    "self-ip = " + SELF_IP_A,
-    "mtu = " + MTU,
-    "listen-port = " + PORT_A,
+    "self-ip = " + ipA,
+    "mtu = " + mtu,
+    "listen-port = " + portA,
     "allow-peer-access = true",
-    "peer = (public-key = " + pubB + ", allowed-ips = " + SELF_IP_B + "/32, endpoint = 127.0.0.1:" + PORT_B + ", keepalive = 25)"
+    "peer = (public-key = " + pubB + ", allowed-ips = " + SELF_IP_B + "/32, endpoint = 127.0.0.1:" + portB + ", keepalive = 25)"
   ].join("\n");
 }
-function buildSectionB(kb, pubA) {
+function buildSectionB(kb, pubA, ipA, portA, portB, mtu) {
   return [
     "private-key = " + kb,
     "self-ip = " + SELF_IP_B,
-    "mtu = " + MTU,
-    "listen-port = " + PORT_B,
+    "mtu = " + mtu,
+    "listen-port = " + portB,
     "allow-peer-access = true",
     "peer-passthrough-ports = 1-65535",
-    "peer = (public-key = " + pubA + ", allowed-ips = " + SELF_IP_A + "/32, endpoint = 127.0.0.1:" + PORT_A + ", keepalive = 25)"
+    "peer = (public-key = " + pubA + ", allowed-ips = " + ipA + "/32, endpoint = 127.0.0.1:" + portA + ", keepalive = 25)"
   ].join("\n");
 }
 
@@ -119,8 +128,21 @@ function checkProfile(profile) {
   if (missingWg) fails.push("缺 WireGuard 段");
   else {
     if (valueOf(a, "private-key") === "" || valueOf(b, "private-key") === "") fails.push("私钥为空");
-    if (valueOf(a, "listen-port") !== PORT_A || valueOf(b, "listen-port") !== PORT_B) fails.push("监听端口不是 35481 / 35482");
-    if (!has(a, "endpoint\\s*=\\s*127\\.0\\.0\\.1:35482") || !has(b, "endpoint\\s*=\\s*127\\.0\\.0\\.1:35481")) fails.push("endpoint 没互指 127.0.0.1");
+    var pa = valueOf(a, "listen-port"), pb = valueOf(b, "listen-port");
+    var ipa = valueOf(a, "self-ip"), ipb = valueOf(b, "self-ip");
+    var epA = (a.match(/endpoint\s*=\s*127\.0\.0\.1:(\d+)/) || [])[1] || "";
+    var epB = (b.match(/endpoint\s*=\s*127\.0\.0\.1:(\d+)/) || [])[1] || "";
+    if (!pa || !pb) fails.push("缺 listen-port");
+    else if (epA !== pb || epB !== pa) fails.push("endpoint 没互指 127.0.0.1");
+    if (!ipa || !ipb) fails.push("缺 self-ip");
+    else {
+      var ipRe = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
+      if (!ipRe.test(ipa) || !ipRe.test(ipb)) fails.push("self-ip 格式不对");
+      else {
+        if (ipb === ipa) fails.push("a/b self-ip 相同");
+        if (!has(b, "allowed-ips\\s*=\\s*" + ipa.replace(/\./g, "\\.") + "/32")) fails.push("b 的 allowed-ips 不是 a 的 self-ip");
+      }
+    }
     if (!has(b, "peer-passthrough-ports\\s*=\\s*1-65535")) fails.push("缺 peer-passthrough-ports = 1-65535");
     if (!has(profile, "allow-peer-access\\s*=\\s*true")) fails.push("缺 allow-peer-access = true");
   }
@@ -174,13 +196,16 @@ function run() {
       var ka = gen(), kb = gen();
       var pubA = pubOf(ka), pubB = pubOf(kb);
       if (dh(ka, pubB) !== dh(kb, pubA)) { done4(bad(["密钥自检失败"])); return; }
-      postSection("WireGuard local-loop-a", buildSectionA(ka, pubB), function (e1) {
+      var ipA = randSelfIpA(), portA = randPort(), portB = randPort();
+      while (portB === portA) portB = randPort();
+      var mtu = randMtu();
+      postSection("WireGuard local-loop-a", buildSectionA(ka, pubB, ipA, portA, portB, mtu), function (e1) {
         if (e1) { done4(bad(["写入 a 段失败：" + e1])); return; }
-        postSection("WireGuard local-loop-b", buildSectionB(kb, pubA), function (e2) {
+        postSection("WireGuard local-loop-b", buildSectionB(kb, pubA, ipA, portA, portB, mtu), function (e2) {
           if (e2) { done4(bad(["写入 b 段失败：" + e2])); return; }
           done4({
-            title: "WG回环 · 已生成",
-            content: "😋 已写入新密钥\n去「策略」看 LocalLoop-A/B",
+            title: "𝓦𝓰𝓛𝓸𝓸𝓹𝓫𝓪𝓬𝓴 · 已生成",
+            content: "😋 已写入新配置\n密钥 / 端口 / 地址 / MTU 全随机",
             style: "good", icon: "key.fill", "icon-color": "#0A84FF"
           });
         });
@@ -208,4 +233,4 @@ function run() {
   });
 }
 
-try { run(); } catch (e) { $done({ title: "WG回环 · 异常", content: "😅 读取配置失败", style: "error" }); }
+try { run(); } catch (e) { $done({ title: "𝓦𝓰𝓛𝓸𝓸𝓹𝓫𝓪𝓬𝓴 · 异常", content: "😅 读取配置失败", style: "error" }); }
