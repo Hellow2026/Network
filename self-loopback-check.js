@@ -48,7 +48,7 @@ function buildReport(profile) {
     // 正常：沿用上一版的极简样式
     return {
       title: "WG回环",
-      content: "😋 全部正常",
+      content: "全部正常 😋",
       style: "good",
       icon: "checkmark.circle.fill",
       "icon-color": "#34C759",
