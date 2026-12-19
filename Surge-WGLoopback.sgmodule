@@ -2,7 +2,7 @@
 #!desc=在本机用两条 WireGuard 隧道（127.0.0.1 互连）把 10.7.0.1 回环到设备自身服务，无需 VPS、不额外开 VPN。装完打开面板点刷新：自动检查配置，缺隧道则生成密钥并写入当前配置的 [WireGuard local-loop-a] / [WireGuard local-loop-b] 段。
 #!system=ios
 #!requirement=CORE_VERSION>=25
-#!arguments=script_url:https://raw.githubusercontent.com/Hellow2026/Network/refs/heads/main/wg-loop-panel.js
+#!arguments=script_url:https://raw.githubusercontent.com/Hellow2026/Network/refs/heads/main/wg-loop-keygen.js
 #!arguments-desc=script_url = 面板脚本的远程 raw 地址（脚本不含私钥，可托管公开仓库）。点面板「刷新」：一切正常显示 😋；缺 WireGuard 段会自动生成一对新密钥并写入配置；其它问题逐条列出。
 
 #
