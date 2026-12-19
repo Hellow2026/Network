@@ -2,7 +2,7 @@
 // 𝓦𝓰𝓛𝓸𝓸𝓹𝓫𝓪𝓬𝓴 · 检查 + 生成密钥（合并版）
 // 面板「𝓦𝓰𝓛𝓸𝓸𝓹𝓫𝓪𝓬𝓴」点右上角刷新 → 执行本脚本：
 //   1. 读取当前配置，逐项检查（Proxy / Rule / WireGuard 段 / 路由）
-//   2. 全部通过 → 😋 𝓛𝓸𝓸𝓹𝓫𝓪𝓬𝓴 𝓞𝓚
+//   2. 全部通过 → 😋 𝐿𝑜𝑜𝓅𝒷𝒶𝒸𝓀 𝒪𝒦
 //   3. 缺 [WireGuard local-loop-a/b] 段（且由用户点按触发）→ 随机生成一对
 //      新 X25519 密钥 + 随机端口 / A 端地址 / MTU（10.7.0.1 固定），
 //      并通过 $httpAPI 直接写入 profile 对应的两个段，
@@ -64,7 +64,7 @@ function valueOf(block, key) {
 }
 
 function ok(content) {
-  return { title: "𝓦𝓰𝓛𝓸𝓸𝓹𝓫𝓪𝓬𝓴", content: content || "😋 𝓛𝓸𝓸𝓹𝓫𝓪𝓬𝓴 𝓞𝓚", style: "good", icon: "checkmark.circle.fill", "icon-color": "#34C759" };
+  return { title: "𝓦𝓰𝓛𝓸𝓸𝓹𝓫𝓪𝓬𝓴", content: content || "😋 𝐿𝑜𝑜𝓅𝒷𝒶𝒸𝓀 𝒪𝒦", style: "good", icon: "checkmark.circle.fill", "icon-color": "#34C759" };
 }
 function bad(fails) {
   return {
