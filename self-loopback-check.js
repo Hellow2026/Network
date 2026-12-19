@@ -48,7 +48,7 @@ function buildReport(profile) {
     // 正常：沿用上一版的极简样式
     return {
       title: "𝓦𝓖𝓛𝓸𝓸𝓹𝓫𝓪𝓬𝓴",
-      content: "😋 𝓛𝓸𝓸𝓹𝓫𝓪𝓬𝓴 𝓟𝓪𝓼𝓼",
+      content: "😋 𝓟𝓪𝓼𝓼𝓮𝓭 ✅",
       style: "good",
       icon: "checkmark.circle.fill",
       "icon-color": "#34C759",
