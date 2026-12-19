@@ -47,8 +47,8 @@ function buildReport(profile) {
   if (fails.length === 0) {
     // 正常：沿用上一版的极简样式
     return {
-      title: "WG回环",
-      content: "全部正常 😋",
+      title: "WGLoopback",
+      content: "😋 ✅",
       style: "good",
       icon: "checkmark.circle.fill",
       "icon-color": "#34C759",
@@ -57,7 +57,7 @@ function buildReport(profile) {
   }
   // 异常：标题带数量，逐条列出失败项
   return {
-    title: "WG回环 · " + fails.length + " 项异常",
+    title: "WGLoopback · " + fails.length + " 项异常",
     content: fails.map(function (f) { return "😅 " + f; }).join("\n"),
     style: "error",
     icon: "exclamationmark.triangle.fill",
@@ -77,5 +77,5 @@ try {
     $done(out);
   });
 } catch (e) {
-  $done({ title: "WG回环 · 异常", content: "😅 读取配置失败", style: "error" });
+  $done({ title: "WGLoopback · 异常", content: "😅 读取配置失败", style: "error" });
 }
