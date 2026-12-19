@@ -58,7 +58,7 @@ function buildReport(profile) {
   // 异常：标题带数量，逐条列出失败项
   return {
     title: "𝓦𝓖𝓛𝓸𝓸𝓹𝓫𝓪𝓬𝓴 · " + fails.length + " 项异常",
-    content: fails.map(function (f) { return "😅𝓔𝓻𝓻𝓸𝓻 " + f; }).join("\n"),
+    content: fails.map(function (f) { return "😅 " + f; }).join("\n"),
     style: "error",
     icon: "exclamationmark.triangle.fill",
     "icon-color": "#FF3B30",
@@ -77,5 +77,5 @@ try {
     $done(out);
   });
 } catch (e) {
-  $done({ title: "𝓦𝓖𝓛𝓸𝓸𝓹𝓫𝓪𝓬𝓴 · 异常", content: "😅𝓔𝓻𝓻𝓸𝓻 读取配置失败", style: "error" });
+  $done({ title: "𝓦𝓖𝓛𝓸𝓸𝓹𝓫𝓪𝓬𝓴 · 异常", content: "😅 读取配置失败", style: "error" });
 }
