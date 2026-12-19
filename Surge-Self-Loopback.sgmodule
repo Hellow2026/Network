@@ -1,0 +1,58 @@
+#!name= Surge-Self-Loopback
+#!desc=在本机用两条 WireGuard 隧道（127.0.0.1 互连）把 10.7.0.1 回环到设备自身服务，无需 VPS、不额外开 VPN。装上模块后还需在「配置」中添加 [Proxy] 两行与 [Rule] 一条（见下方注释），并在模块页点击「重新载入」；在「信息」面板可查看状态检查结果。
+#!system=ios
+#!requirement=CORE_VERSION>=25
+#!arguments=private_key_a:E4Hby2MXW4CQvqPzmaWewQrUPfZoIkbJGvDfryuiI3E=, private_key_b:c4L98LKpdqhXXv92s6nfxnkLykwlBXlZQLWO2wxlY38=
+#!arguments-desc=【两参数均可留空】留空 = 使用模块内置的这对密钥。仅更换密钥时填写：private_key_a = A 端私钥；private_key_b = B 端私钥；两把必须不同（各 44 字符 base64，以 = 结尾）。⚠️ 注意：peer 的 public-key 直接写在模块里（A peer = B 公钥 /PxRqNYi…，B peer = A 公钥 8khs96…），Surge 不会自动从私钥推导公钥——一旦换私钥，必须把对应 peer 的 public-key 同步改成新私钥的公钥，否则握手失败。
+#
+# ============================================================
+# 请在「配置」中添加以下内容（模块无法定义 [Proxy]，必须手工加）：
+#
+# [Proxy]
+# LocalLoop-A = wireguard, section-name=local-loop-a
+# LocalLoop-B = wireguard, section-name=local-loop-b
+#
+# [Rule]              ← 放第一条
+# IP-CIDR,10.7.0.1/32,LocalLoop-A,no-resolve
+# ============================================================
+
+[General]
+# 让 10.7.0.1 的流量进入 Surge 的 TUN 虚拟网卡（%APPEND% 只追加，不改已有路由）
+tun-included-routes = %APPEND% 10.7.0.1/32
+
+# ------------------------------------------------------------
+# 信息面板：模块 -> 详情 -> 信息，点击「检查」按钮按组显示状态
+# ------------------------------------------------------------
+[Panel]
+同机回环状态 = title="同机回环状态",content="点击右上角检查，按组显示 WireGuard / 路由 / 策略 检查结果",style=info,script-name=同机回环检查,update-interval=60
+
+[Script]
+# 检查脚本：调用 Surge 自身 HTTP API 读取当前配置与策略，生成按组显示的内容
+同机回环检查 = type=generic,script-path=self-loopback-check.js
+
+# ------------------------------------------------------------
+# 以下是隧道本身（模块提供 [WireGuard] 段，同名段会覆盖 profile 里的同名段）
+# ------------------------------------------------------------
+[WireGuard local-loop-a]
+# A 端：自用地址 10.204.73.1，监听 UDP 35481；对端是 B 端 127.0.0.1:35482
+private-key = {{{private_key_a}}}
+self-ip = 10.204.73.1
+mtu = 1280
+listen-port = 35481
+# 允许对端经隧道主动连入本设备（iOS 6.0.0+）
+allow-peer-access = true
+# public-key = B 端公钥（与 private_key_b 配对；换私钥请同步更换）；allowed-ips = B 端网段
+peer = (public-key = /PxRqNYiJTsphUrpIC9FO3n5l1uIsfb0/ryLy7nN/zs=, allowed-ips = 10.7.0.1/32, endpoint = 127.0.0.1:35482, keepalive = 25)
+
+[WireGuard local-loop-b]
+# B 端：自用地址 10.7.0.1（被回环的目标地址），监听 UDP 35482；对端是 A 端 127.0.0.1:35481
+private-key = {{{private_key_b}}}
+self-ip = 10.7.0.1
+mtu = 1280
+listen-port = 35482
+# 允许对端经隧道主动连入本设备（iOS 6.0.0+）
+allow-peer-access = true
+# 1-65535 全端口透传（iOS 6.1.0+）：对端发来的任意端口流量原样交给系统网络栈
+peer-passthrough-ports = 1-65535
+# public-key = A 端公钥（与 private_key_a 配对；换私钥请同步更换）；allowed-ips = A 端网段
+peer = (public-key = 8khs96UiV6i3b5nTmS9tcrq9jZI4Q3GIPR3ppOjlOlY=, allowed-ips = 10.204.73.1/32, endpoint = 127.0.0.1:35481, keepalive = 25)
