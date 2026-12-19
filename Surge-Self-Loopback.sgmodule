@@ -5,8 +5,6 @@
 #!arguments=private_key_a:E4Hby2MXW4CQvqPzmaWewQrUPfZoIkbJGvDfryuiI3E=, public_key_a:8khs96UiV6i3b5nTmS9tcrq9jZI4Q3GIPR3ppOjlOlY=, private_key_b:c4L98LKpdqhXXv92s6nfxnkLykwlBXlZQLWO2wxlY38=, public_key_b:/PxRqNYiJTsphUrpIC9FO3n5l1uIsfb0/ryLy7nN/zs=, self_ip_a:"10.204.73.1", self_ip_b:"10.7.0.1", listen_port_a:"35481", listen_port_b:"35482", mtu:"1280"
 #!arguments-desc=（可选参数，留空即用默认值）private_key_a = A 端私钥（Base64，X25519，默认=内置密钥）；public_key_a = A 端公钥（供 B 端 peer 使用，默认=内置公钥）；private_key_b = B 端私钥；public_key_b = B 端公钥（供 A 端 peer 使用）；self_ip_a = A 端隧道内 IP（默认 10.204.73.1）；self_ip_b = B 端隧道内 IP，回环目标地址（默认 10.7.0.1）；listen_port_a = A 端本地 UDP 监听端口（默认 35481）；listen_port_b = B 端本地 UDP 监听端口（默认 35482）；mtu = 两条隧道的 MTU（默认 1280）。注意：替换 private_key 时需同时把对应的 public_key 改为该私钥推导出的公钥（Surge 不会自动推导）。
 
-#
-# ============================================================
 # 请在「配置」中添加以下内容（Surge 模块不能定义 [Proxy]，必须手工加）：
 #
 # [Proxy]
@@ -15,25 +13,11 @@
 #
 # [Rule]              ← 放第一行
 # IP-CIDR,10.7.0.1/32,LocalLoop-A,no-resolve        ← 固定为 10.7.0.1（不要随 self_ip_b 改）
-# ============================================================
 
 [General]
 # 让 10.7.0.1 的流量进入 Surge 的 TUN 虚拟网卡（%APPEND% 只追加，不改已有路由）
 tun-included-routes = %APPEND% {{{self_ip_b}}}/32
 
-# ------------------------------------------------------------
-# 信息面板：模块 -> 详情 -> 信息，点击「检查」按钮按组显示状态
-# ------------------------------------------------------------
-[Panel]
-同机回环状态 = title="同机回环状态",content="点击右上角检查，按组显示 WireGuard / 路由 / 策略 检查结果",style=info,script-name=同机回环检查,update-interval=60
-
-[Script]
-# 检查脚本：调用 Surge 自身 HTTP API 读取当前配置与策略，生成按组显示的内容
-同机回环检查 = type=generic,script-path=self-loopback-check.js
-
-# ------------------------------------------------------------
-# 以下是隧道本身（模块提供 [WireGuard] 段，同名段会覆盖 profile 里的同名段）
-# ------------------------------------------------------------
 [WireGuard local-loop-a]
 # A 端：默认 10.204.73.1，监听 UDP 35481；对端是 B 端 127.0.0.1:35482
 private-key = {{{private_key_a}}}
