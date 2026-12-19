@@ -2,7 +2,7 @@
 // WG 回环 · 检查 + 生成密钥（合并版）
 // 面板「WG回环」点右上角刷新 → 执行本脚本：
 //   1. 读取当前配置，逐项检查（Proxy / Rule / WireGuard 段 / 路由）
-//   2. 全部通过 → 😋 全部正常
+//   2. 全部通过 → 😋 𝓛𝓸𝓸𝓹𝓫𝓪𝓬𝓴 𝓞𝓚
 //   3. 缺 [WireGuard local-loop-a/b] 段（且由用户点按触发）→ 随机生成一对
 //      新 X25519 密钥，并通过 $httpAPI 直接写入 profile 对应的两个段，
 //      随后自动重载配置，提示去「策略」看 LocalLoop-A/B
@@ -63,7 +63,7 @@ function valueOf(block, key) {
 }
 
 function ok(content) {
-  return { title: "WG回环", content: content || "😋 全部正常", style: "good", icon: "checkmark.circle.fill", "icon-color": "#34C759" };
+  return { title: "WG回环", content: content || "😋 𝓛𝓸𝓸𝓹𝓫𝓪𝓬𝓴 𝓞𝓚", style: "good", icon: "checkmark.circle.fill", "icon-color": "#34C759" };
 }
 function bad(fails) {
   return {
