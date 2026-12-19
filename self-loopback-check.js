@@ -1,6 +1,5 @@
 // ============================================================
 // Surge 同机双 WireGuard 回环 —— 信息面板「检查」脚本
-// 只读当前配置；输出极简：一屏看完，不滚动
 // ============================================================
 
 function has(text, re) { return new RegExp(re).test(text); }
@@ -47,7 +46,7 @@ function buildReport(profile) {
   if (fails.length === 0) {
     // 全部通过：只给一句话 + 图标
     return {
-      title: "同机回环",
+      title: "WG回环",
       content: "✅ 全部正常",
       style: "good",
       icon: "checkmark.circle.fill",
@@ -56,7 +55,7 @@ function buildReport(profile) {
     };
   }
   return {
-    title: "同机回环",
+    title: "WG回环",
     content: fails.map(function (f) { return "❌ " + f; }).join("\n"),
     style: "error",
     icon: "exclamationmark.triangle.fill",
@@ -77,5 +76,5 @@ try {
     $done(out);
   });
 } catch (e) {
-  $done({ title: "同机回环", content: "读取配置失败", style: "error" });
+  $done({ title: "WG回环", content: "读取配置失败", style: "error" });
 }
