@@ -608,7 +608,7 @@ function __fetchTraffic(cb){
 
 var __wgLine=""; var __wgIps=null; var __origDone=$done;
 function __wgCb(out){
- if(__arg.indexOf("panel=wg")===-1){ $done=function(panel){ __origDone(panel); }; __runTS(); return; }
+ if(__arg.indexOf("panel=wg")===-1){ __runTS(); return; }
  __fetchTraffic(function(tline){
   var __now=new Date(); var __pad=function(n){return (n<10?"0":"")+n;};
   var __time="更新时间："+__pad(__now.getHours())+":"+__pad(__now.getMinutes())+":"+__pad(__now.getSeconds());
