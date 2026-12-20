@@ -665,17 +665,17 @@ function __runTS(){
   function paramsLines(cb) {
     var fired = false;
     function once(lines) { if (!fired) { fired = true; cb(lines); } }
-    setTimeout(function () { once(["", "【Tailscale 参数】读取超时"]); }, 12000);
+    setTimeout(function () { once(["", "【𝒯𝒶𝒾𝓁𝓈𝒸𝒶𝓁𝑒 参数】读取超时"]); }, 12000);
     mcp("get_profile", { variant: "effective" }, function (profile) {
       var text = typeof profile === "string" ? profile : (profile && profile.profile) || "";
       var m = text.match(/^([^=\n]+?)\s*=\s*tailscale\s*(?:[,;#]|$)/im);
-      if (!m) return once(["", "【Tailscale 参数】未找到 Tailscale 策略"]);
+      if (!m) return once(["", "【𝒯𝒶𝒾𝓁𝓈𝒸𝒶𝓁𝑒 参数】未找到 Tailscale 策略"]);
       var policy = m[1].trim();
       mcp("get_proxy_runtime_status", { policy: policy }, function (runtime) {
         var ts = runtime && runtime.tailscale;
-        if (!ts) return once(["", "【Tailscale 参数】状态暂不可用"]);
+        if (!ts) return once(["", "【𝒯𝒶𝒾𝓁𝓈𝒸𝒶𝓁𝑒 参数】状态暂不可用"]);
         function lab(v) { return v == null || v === "" ? "—" : String(v); }
-        var lines = ["", "【Tailscale 参数】"];
+        var lines = ["", "【𝒯𝒶𝒾𝓁𝓈𝒸𝒶𝓁𝑒 参数】"];
         lines.push("状态：" + lab(ts.state) + (ts.controlStage ? " · " + ts.controlStage : ""));
         lines.push("策略：" + policy);
         lines.push("IPv4：" + lab(ts.selfIPv4));
@@ -747,7 +747,8 @@ function __runTS(){
     });
     var all = on.concat(off), lines = all.slice(0, maxVisible);
     if (all.length > lines.length) lines.push("… " + (all.length - lines.length) + " more nodes folded");
-    var title = "𝒯𝒶𝒾𝓁𝓈𝒸𝒶𝓁𝑒 (" + fancy(on.length) + "/" + fancy(all.length) + " 在线" + (dup ? " · " + fancy(dup) + " 𝓭𝓾𝓹 𝓱𝓲𝓭𝓭𝓮𝓷" : "") + ")";
+    var title = "𝒯𝒶𝒾𝓁𝓈𝒸𝒶𝓁𝑒";
+    lines.unshift("𝒯𝒶𝒾𝓁𝓈𝒸𝒶𝓁𝑒 (" + fancy(on.length) + "/" + fancy(all.length) + " 在线" + (dup ? " · " + fancy(dup) + " 𝓭𝓾𝓹 𝓱𝓲𝓭𝓭𝓮𝓷" : "") + ")");
     var baseNames = {};
     devices.forEach(function (d) { baseNames[String(d.hostname || d.name || "").split(".")[0].toLowerCase()] = true; });
     var ghosts = devices.filter(function (d) {
