@@ -714,7 +714,7 @@ if (mode === "record") {
 }else{
 
 var __wgLine=""; var __wgIps=null; var __origDone=$done;
-function __wgCb(out){ __wgLine="\n\n𝓦𝓰𝓛𝓸𝓸𝓹𝓫𝓪𝓬𝓴\n"+(out&&out.content?out.content:"");
+function __wgCb(out){ __wgLine="\n\n【WG回环信息】\n"+(out&&out.content?out.content:"");
  $done=function(panel){ if(panel&&panel.content) panel.content+=__wgLine; __origDone(panel); };
 // ============================================================
 // Surge Panel Script: Tailscale Mesh Topology Monitor & Ghost Node Cleaner
