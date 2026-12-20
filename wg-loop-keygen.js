@@ -223,25 +223,7 @@ function run() {
       return;
     }
 
-    if (st.fails.length === 0) {
-      var settled = false;
-      setTimeout(function () { if (!settled) { settled = true; done4(ok("😋 𝐿𝑜𝑜𝓅𝒷𝒶𝒸𝓀 𝒪𝒦\n配置正常（握手状态未确认）")); } }, 4000);
-      try {
-        $httpAPI("POST", "/v1/mcp", { jsonrpc: "2.0", id: 1, method: "tools/call",
-          params: { name: "get_proxy_runtime_status", arguments: { policy: "LocalLoop-A" } } },
-        function (resp) {
-          if (settled) return; settled = true;
-          var text = "";
-          try { text = JSON.stringify(resp || {}); } catch (e) {}
-          var hs = text.match(/handshake[^0-9]*([0-9]+)/i);
-          var traffic = text.match(/"(?:rx|tx|received|sent)[^"]*"\s*:\s*([1-9][0-9]*)/i);
-          if ((hs && Number(hs[1]) > 0) || traffic || /"connected"\s*:\s*true/i.test(text))
-            done4(ok("😋 𝐿𝑜𝑜𝓅𝒷𝒶𝒸𝓀 𝒪𝒦\n配置正常，隧道已连通"));
-          else done4(ok("😋 𝐿𝑜𝑜𝓅𝒷𝒶𝒸𝓀 𝒪𝒦\n配置正常（运行状态未确认）"));
-        });
-      } catch (e) { if (!settled) { settled = true; done4(ok()); } }
-      return;
-    }
+    if (st.fails.length === 0) { done4(ok()); return; }
     if (st.missingWg && !manual) {
       done4(bad(st.fails.concat(["点「刷新」自动生成并写入"])));
       return;
