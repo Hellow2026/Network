@@ -1,9 +1,9 @@
-// Combined panel script (one file, three panels by argument):
-// panel=memory -> 内存流量实时监控; panel=runtime / record -> Surge 运行监控; otherwise -> Tailscale 在线+参数.
+// Combined panel script (one file, two panels by argument):
+// panel=memory -> 内存流量实时监控（含运行监控合并）；record -> 记录启动/重载；otherwise -> Tailscale 在线+参数.
 var __arg = typeof $argument !== "undefined" ? String($argument) : "";
 if (__arg.indexOf("panel=memory") !== -1) {
 // 功能参考：mickeu 的 Memory Traffic 面板。v2.2.0；Surge 内置 MCP 只读。
-// 进入面板时检查刷新（间隔10秒）；7 秒截止；不保存流量历史或配置原文。
+// 进入面板时检查刷新（间隔60秒）；7 秒截止；不保存流量历史或配置原文。
 (function () {
     'use strict';
 
@@ -349,13 +349,42 @@ if (__arg.indexOf("panel=memory") !== -1) {
         var used = memory === null ? null : Math.min(10, Math.round(10 * memory / iosReference));
         var bar = used === null ? '—' : '▮'.repeat(used) + '▯'.repeat(10 - used);
         var now = Date.now();
+        // 合并 Surge 运行监控：峰值/采样/重载/活动连接/双击重启（去重后保留更直观的）
+        var rtState = {};
+        try { rtState = JSON.parse(readCache('surge_memory_monitor_v1') || '{}'); } catch (_) {}
+        var nowSec = now / 1000;
+        var startSec = uptime === null ? null : nowSec - uptime;
+        if (memory !== null && startSec !== null) {
+            var changed = typeof rtState.start !== 'number' || Math.abs(startSec - rtState.start) > 5;
+            if (changed) { var pend = rtState.pending; rtState = { start: startSec, peak: memory, low: memory, samples: [], pending: pend }; }
+            if (rtState.pending && changed && startSec >= rtState.pending - 2) { rtState.lastRestart = nowSec; delete rtState.pending; }
+            rtState.peak = Math.max(Number(rtState.peak) || memory, memory);
+            rtState.low = Math.min(Number(rtState.low) || memory, memory);
+            rtState.previous = memory;
+            rtState.samples = Array.isArray(rtState.samples) ? rtState.samples : [];
+            rtState.samples.push(memory); rtState.samples = rtState.samples.slice(-20);
+        }
+        var reloads = parseInt(readCache('surge_uptime_reload_count') || '0', 10);
+        var lastReload = Number(readCache('surge_uptime_reload_last'));
+        var recordedStart = Number(readCache('surge_uptime_start'));
         var lines = [
             '【运行状态】',
-            '内存：' + size(memory),
-            '参考条：' + bar + '（50 MiB 仅参考刻度，非上限）',
-            '运行：' + duration(uptime),
-            '启动（估算）：' + (uptime === null ? '—' : timestamp(now - uptime * 1000))
+            '已运行时长：' + duration(uptime),
+            '启动于：' + (uptime === null ? '—' : timestamp(now - uptime * 1000))
         ];
+        if (recordedStart > 0 && startSec !== null && Math.abs(recordedStart - startSec) < 10 && reloads > 0) {
+            lines.push('配置重载：' + reloads + ' 次' + (lastReload > 0 ? ' · ' + timestamp(lastReload * 1000) : ''));
+        }
+        lines.push('', '【内存】',
+            '当前内存占比：' + size(memory),
+            '参考条：' + bar + '（50 MiB 仅参考刻度，非上限）');
+        if (rtState.peak) lines.push('观测峰值：' + size(rtState.peak) + ' · 最低 ' + size(rtState.low));
+        if (perf['active-requests'] != null) lines.push('活动连接：' + perf['active-requests'] + ' · DNS 缓存 ' + (perf['dns-cache-entries'] != null ? perf['dns-cache-entries'] : '—'));
+        if (rtState.samples && rtState.samples.length >= 2) {
+            var mn = Math.min.apply(null, rtState.samples), mx = Math.max.apply(null, rtState.samples);
+            var bars = '▁▂▃▄▅▆▇█';
+            lines.push('近期采样：' + rtState.samples.map(function (v) { return bars.charAt(mx === mn ? 0 : Math.round((v - mn) / (mx - mn) * 7)); }).join(''));
+        }
         var performanceIssue = issue('performance', memory === null || uptime === null);
         var trafficIssue = issue('traffic', [down, up, downSpeed, upSpeed].some(function (n) { return n === null; }));
         if (performanceIssue) lines.push('性能：' + performanceIssue);
@@ -374,8 +403,25 @@ if (__arg.indexOf("panel=memory") !== -1) {
         lines.push('Surge ' + (version || '—') + (build ? ' · Build ' + build : '') + (system ? ' · ' + system : ''));
         if (statusIssue) lines.push('版本：' + statusIssue);
         lines.push('面板 ' + panelVersion + ' · 更新 ' + timestamp(now) + '（本机时间）');
-        lines.push('进入面板时检查刷新（间隔10秒） · 读取截止 7 秒');
+        lines.push('进入面板时检查刷新（间隔60秒） · 读取截止 7 秒');
         var partial = performanceIssue || trafficIssue || statusIssue;
+        var button = typeof $trigger !== 'undefined' && $trigger === 'button';
+        var doRestart = false;
+        if (button && rtState.armed && nowSec - rtState.armed >= 0 && nowSec - rtState.armed <= 20) {
+            delete rtState.armed; rtState.pending = nowSec; doRestart = true;
+            lines.push('', '已发送重启请求；连接会断开后重连。');
+        } else if (button) {
+            rtState.armed = nowSec;
+            lines.push('', '确认重启：20 秒内再点一次右上角刷新。所有连接将断开，运行时间与临时规则会重置。不再点击即取消。');
+        } else {
+            if (rtState.armed && nowSec - rtState.armed > 20) delete rtState.armed;
+            lines.push('', '手动重启：连续点两次右上角刷新（20 秒内），会断开全部连接并清空临时规则。');
+        }
+        if (rtState.lastRestart) lines.push('已确认引擎重启：' + timestamp(rtState.lastRestart * 1000));
+        writeCache('surge_memory_monitor_v1', JSON.stringify(rtState));
+        if (doRestart) {
+            try { $httpAPI('POST', '/v1/mcp', { jsonrpc: '2.0', id: 99, method: 'tools/call', params: { name: 'restart_engine', arguments: {} } }, function () {}); } catch (_) {}
+        }
         $done({ title: title, content: lines.join('\n'),
             icon: partial || !hasStats ? 'exclamationmark.triangle.fill' : 'speedometer',
             'icon-color': !hasStats ? '#FF3B30' : partial ? '#FF9500' : '#4A90E2' });
@@ -390,7 +436,7 @@ if (__arg.indexOf("panel=memory") !== -1) {
     call('get_status', {}, true, function (data, error) { setPanel('status', data, error); });
 })();
 
-} else if (__arg.indexOf("panel=runtime") !== -1 || __arg.indexOf("record") !== -1) {
+} else if (__arg.indexOf("record") !== -1) {
 // Surge 运行监控 V1.2 — 单卡运行时长、内存与手动重启
 if ((typeof $argument !== 'undefined' && String($argument).indexOf('record') !== -1) || (typeof $event !== 'undefined' && $event && ($event.name === 'engine-started' || $event.name === 'profile-reloaded'))) {
 // Surge 运行时长 v1.0
@@ -444,7 +490,7 @@ function engineVersion() {
 // 当前运行模式
 function pickMode() {
   var a = str(typeof $argument !== "undefined" ? $argument : "").trim();
-  if (a.indexOf("record") !== -1) return "record"; if (a.indexOf("panel=runtime") !== -1) return "panel";
+  if (a.indexOf("record") !== -1) return "record"; return "panel";
   if (typeof $event !== "undefined" && $event && $event.name) return "record";
   if (typeof $input !== "undefined" && $input) return "panel";
   return "panel";
