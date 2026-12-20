@@ -613,7 +613,7 @@ function __wgCb(out){
   var __now=new Date(); var __pad=function(n){return (n<10?"0":"")+n;};
   var __time="更新时间："+__pad(__now.getHours())+":"+__pad(__now.getMinutes())+":"+__pad(__now.getSeconds());
   if(__arg.indexOf("panel=wg")!==-1){
-    __origDone({title:(out&&out.title)||"𝓦𝓰𝓛𝓸𝓸𝓹𝓫𝓪𝓬𝓴",content:((out&&out.content)||"")+"\n"+tline+"\n"+__time,style:(out&&out.style)||"good",icon:(out&&out.icon)||"checkmark.circle.fill","icon-color":(out&&out["icon-color"])||"#34C759"});
+    __origDone({title:(out&&out.title)||"𝒲𝒢 ℒ𝑜𝑜𝓅𝒷𝒶𝒸𝓀",content:((out&&out.content)||"")+"\n"+tline+"\n"+__time,style:(out&&out.style)||"good",icon:(out&&out.icon)||"checkmark.circle.fill","icon-color":(out&&out["icon-color"])||"#34C759"});
     return;
   }
   __wgLine="";
@@ -751,10 +751,10 @@ function __runTS(){
 })();
 }
 // ============================================================
-// 𝓦𝓰𝓛𝓸𝓸𝓹𝓫𝓪𝓬𝓴 · 检查 + 生成密钥（合并版）
-// 面板「𝓦𝓰𝓛𝓸𝓸𝓹𝓫𝓪𝓬𝓴」点右上角刷新 → 执行本脚本：
+// 𝒲𝒢 ℒ𝑜𝑜𝓅𝒷𝒶𝒸𝓀 · 检查 + 生成密钥（合并版）
+// 面板「𝒲𝒢 ℒ𝑜𝑜𝓅𝒷𝒶𝒸𝓀」点右上角刷新 → 执行本脚本：
 //   1. 读取当前配置，逐项检查（Proxy / Rule / WireGuard 段 / 路由）
-//   2. 全部通过 → 😋 𝐿𝑜𝑜𝓅𝒷𝒶𝒸𝓀 𝒪𝒦
+//   2. 全部通过 → 😋 ℒ𝑜𝑜𝓅𝒷𝒶𝒸𝓀 𝒪𝒦
 //   3. 缺 [WireGuard local-loop-a/b] 段（且由用户点按触发）→ 随机生成一对
 //      新 X25519 密钥 + 随机端口 / A 端地址 / MTU（10.7.0.1 固定），
 //      并通过 $httpAPI 直接写入 profile 对应的两个段，
@@ -816,13 +816,13 @@ function valueOf(block, key) {
 }
 
 function ok(content) {
-  if (!content && typeof __wgIps !== "undefined" && __wgIps) content = "😋 𝐿𝑜𝑜𝓅𝒷𝒶𝒸𝓀 𝒪𝒦\nA " + __wgIps.ipa + " · B " + __wgIps.ipb;
-  return { title: "𝓦𝓰𝓛𝓸𝓸𝓹𝓫𝓪𝓬𝓴", content: content || "😋 𝐿𝑜𝑜𝓅𝒷𝒶𝒸𝓀 𝒪𝒦", style: "good", icon: "checkmark.circle.fill", "icon-color": "#34C759" };
+  if (!content && typeof __wgIps !== "undefined" && __wgIps) content = "😋 ℒ𝑜𝑜𝓅𝒷𝒶𝒸𝓀 𝒪𝒦\nA " + __wgIps.ipa + " · B " + __wgIps.ipb;
+  return { title: "𝒲𝒢 ℒ𝑜𝑜𝓅𝒷𝒶𝒸𝓀", content: content || "😋 ℒ𝑜𝑜𝓅𝒷𝒶𝒸𝓀 𝒪𝒦", style: "good", icon: "checkmark.circle.fill", "icon-color": "#34C759" };
 }
 
 function bad(fails) {
   return {
-    title: "𝓦𝓰𝓛𝓸𝓸𝓹𝓫𝓪𝓬𝓴 · " + fails.length + " 项异常",
+    title: "𝒲𝒢 ℒ𝑜𝑜𝓅𝒷𝒶𝒸𝓀 · " + fails.length + " 项异常",
     content: fails.map(function (f) { return "😅 " + f; }).join("\n"),
     style: "error", icon: "exclamationmark.triangle.fill", "icon-color": "#FF3B30"
   };
@@ -957,7 +957,7 @@ function run() {
         postSection("WireGuard local-loop-b", buildSectionB(kb, pubA, ipA, portA, portB, mtu), function (e2) {
           if (e2) { done4(bad(["写入 b 段失败：" + e2])); return; }
           done4({
-            title: "𝓦𝓰𝓛𝓸𝓸𝓹𝓫𝓪𝓬𝓴 · 已生成",
+            title: "𝒲𝒢 ℒ𝑜𝑜𝓅𝒷𝒶𝒸𝓀 · 已生成",
             content: "😋 已写入新配置\nA 10.7.0.2 · B 10.7.0.1",
             style: "good", icon: "key.fill", "icon-color": "#0A84FF"
           });
@@ -986,6 +986,6 @@ function run() {
   });
 }
 
-if(__arg.indexOf("panel=wg")!==-1){ try { run(); } catch (e) { __wgCb({ title: "𝓦𝓰𝓛𝓸𝓸𝓹𝓫𝓪𝓬𝓴 · 异常", content: "😅 读取配置失败", style: "error" }); } } else { __wgCb(null); }
+if(__arg.indexOf("panel=wg")!==-1){ try { run(); } catch (e) { __wgCb({ title: "𝒲𝒢 ℒ𝑜𝑜𝓅𝒷𝒶𝒸𝓀 · 异常", content: "😅 读取配置失败", style: "error" }); } } else { __wgCb(null); }
 
 }
