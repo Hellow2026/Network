@@ -227,7 +227,7 @@ function finishPanel(onlineList, offlineList, unknownList, maxVisible, statusSuf
     if (!m) return emit([]);
     mcp("get_proxy_runtime_status", { policy: m[1].trim() }, function (runtime) {
       var ts = runtime && runtime.tailscale;
-      if (!ts) return emit([]);
+      if (!ts || ts.state === "not-started") return emit([]);
       var lines = [];
       lines.push((ts.state || "—") + " · DERP " + String(ts.homeDERPRegionCode || "—").toUpperCase()
         + " · TCP " + (ts.activeTCPConnections != null ? ts.activeTCPConnections : "—")

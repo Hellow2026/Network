@@ -1,7 +1,7 @@
 #!name=Tailscale Mesh Status Panel
 #!desc=面板1：Tailscale 在线设备+隧道参数；面板2：内存流量实时监控（不含 Tailscale 部分）
 #!category=DevOps & Mesh Network
-#!arguments=TAILNET:-,API_KEY:tskey-api-xxx,MAX_VISIBLE:5,HIDE_DUP:true,CLEAN_DUP:false,DRY_RUN:false,MIN_OFFLINE_HOURS:24,SCRIPT_PATH:https://raw.githubusercontent.com/Hellow2026/Network/main/tailscale-panel.js?v=2
+#!arguments=TAILNET:-,API_KEY:tskey-api-xxx,MAX_VISIBLE:5,HIDE_DUP:true,CLEAN_DUP:false,DRY_RUN:false,MIN_OFFLINE_HOURS:24,SCRIPT_PATH:https://raw.githubusercontent.com/Hellow2026/Network/main/tailscale-panel.js?v=3
 #!arguments-desc=API_KEY: 填你的 Tailscale API access token（tskey-api- 开头），其他保持默认。需开启 Surge 设置里的 HTTP API 与 MCP。
 
 [Panel]
