@@ -629,7 +629,7 @@ function __runTS(){
   var apiKey = (args.apikey || "").replace(/[\s"']/g, "");
   var maxVisible = Math.max(1, Math.min(20, parseInt(args.max_visible, 10) || 5));
   var hideDup = args.hide_dup !== "false";
-  function fancy(n) { return String(n).replace(/\d/g, function (d) { return "𝟎𝟏𝟐𝟑𝟒𝟓𝟔𝟕𝟖𝟗"[d]; }); }
+  function fancy(n) { var m = ["𝟎","𝟏","𝟐","𝟑","𝟒","𝟓","𝟔","𝟕","𝟖","𝟗"]; return String(n).replace(/\d/g, function (d) { return m[Number(d)]; }); }
   var __finished = false;
   function done(title, lines, color) { if (__finished) return; __finished = true; $done({ title: title, content: lines.join("\n"), icon: "network", "icon-color": color || "#007AFF" }); }
   setTimeout(function () { done("𝒯𝒶𝒾𝓁𝓈𝒸𝒶𝓁𝑒 · 异常", ["😅 请求超时", "api.tailscale.com 没响应，检查节点或规则"], "#FF3B30"); }, 20000);
