@@ -179,7 +179,7 @@ function finishPanel(onlineList, offlineList, unknownList, maxVisible, statusSuf
   var onlineCount = onlineList.length;
   var totalCount = allLines.length;
 
-  var visibleLines = allLines.slice(0, Math.max(1, maxVisible - 2));
+  var visibleLines = allLines.slice(0, maxVisible);
   var hiddenCount = totalCount - visibleLines.length;
   if (hiddenCount > 0) {
     visibleLines.push("… " + hiddenCount + " more nodes folded");
@@ -227,13 +227,47 @@ function finishPanel(onlineList, offlineList, unknownList, maxVisible, statusSuf
     if (!m) return emit([]);
     mcp("get_proxy_runtime_status", { policy: m[1].trim() }, function (runtime) {
       var ts = runtime && runtime.tailscale;
-      if (!ts || ts.state === "not-started") return emit([]);
-      var lines = [];
-      lines.push((ts.state || "—") + " · DERP " + String(ts.homeDERPRegionCode || "—").toUpperCase()
-        + " · TCP " + (ts.activeTCPConnections != null ? ts.activeTCPConnections : "—")
-        + "/UDP " + (ts.activeUDPConnections != null ? ts.activeUDPConnections : "—")
-        + (ts.selfIPv4 ? " · " + ts.selfIPv4 : "")
-        + " · 出口 " + ((ts.exitNode && ts.exitNode.enabled) ? (ts.exitNode.selector || "自动") : "未使用"));
+      if (!ts) return emit(["【Tailscale 参数】状态暂不可用"]);
+      function lab(v){ return v == null || v === "" ? "—" : String(v); }
+      function num(v){ var n = Number(v); return isFinite(n) && v != null && v !== "" ? n : null; }
+      var lines = ["", "【Tailscale 参数】"];
+      lines.push("状态：" + lab(ts.state) + (ts.controlStage ? " · " + ts.controlStage : ""));
+      lines.push("策略：" + m[1].trim());
+      lines.push("IPv4：" + lab(ts.selfIPv4));
+      if (ts.selfIPv6) lines.push("IPv6：" + ts.selfIPv6);
+      var derp = Array.isArray(ts.derpConnections) ? ts.derpConnections : null;
+      var conn = 0;
+      if (derp) derp.forEach(function(d){ if (d && d.connected === true) conn++; });
+      lines.push("DERP：" + String(ts.homeDERPRegionCode || "—").toUpperCase()
+        + (ts.homeDERPRegionID ? " #" + ts.homeDERPRegionID : "")
+        + (derp ? " · 已连 " + conn + "/" + derp.length : ""));
+      var exit = ts.exitNode || {};
+      lines.push("出口：" + (exit.enabled ? lab(exit.selector || "自动") : "未使用")
+        + (exit.status && exit.status !== "disabled" ? " · " + exit.status : ""));
+      lines.push("连接：TCP " + lab(ts.activeTCPConnections) + " / UDP " + lab(ts.activeUDPConnections));
+      if (Array.isArray(ts.peers)) {
+        var peers = ts.peers.filter(function(p){ return p && typeof p === "object"; });
+        var online = peers.filter(function(p){ return p.online === true || p.online === 1; });
+        var offline = peers.filter(function(p){ return p.online === false || p.online === 0; });
+        var direct = 0, relay = 0;
+        online.forEach(function(p){
+          var st = String(p.status || "").toLowerCase();
+          if (st === "direct") direct++;
+          else if (st === "relay" || st === "relayed" || st === "derp") relay++;
+        });
+        lines.push("设备：在线 " + online.length + " / 离线 " + offline.length + " · 共 " + peers.length);
+        lines.push("在线路由：直连 " + direct + " / 中继 " + relay + " / 未知 " + (online.length - direct - relay));
+        online.slice(0, 6).forEach(function(p){
+          var name = String(p.name || "未命名设备").split(".")[0];
+          var st = String(p.status || "").toLowerCase();
+          var kind = st === "direct" ? "● 直连" : (st === "relay" || st === "relayed" || st === "derp") ? "○ 中继" : "○ 未知";
+          var lat = num(p.latencyMs);
+          lines.push(kind + " · " + name + " · " + (lat !== null ? lat + " ms" : "延迟 —"));
+        });
+        if (offline.length) lines.push("离线：" + offline.slice(0, 3).map(function(p){
+          return String(p.name || "未命名设备").split(".")[0];
+        }).join("、") + (offline.length > 3 ? "；另有 " + (offline.length - 3) + " 台" : ""));
+      }
       emit(lines);
     });
   });
