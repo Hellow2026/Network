@@ -1,0 +1,17 @@
+#!name=𝒮𝓊𝓇𝑔𝑒 ℳ𝑜𝓃𝒾𝓉𝑜𝓇 · 𝒯𝒶𝒾𝓁𝓈𝒸𝒶𝓁𝑒 · 𝒲𝒢
+#!desc=内存流量实时监控 / Tailscale+WG 回环同一面板
+#!category=DevOps & Mesh Network
+#!arguments=TAILNET:-,API_KEY:tskey-api-xxx,MAX_VISIBLE:5,HIDE_DUP:true,CLEAN_DUP:false,DRY_RUN:false,MIN_OFFLINE_HOURS:24,SCRIPT_PATH:https://raw.githubusercontent.com/Hellow2026/Network/main/combined-panel-v10.js
+#!arguments-desc=API_KEY: 填你的 Tailscale API access token（tskey-api- 开头），其他保持默认。需开启 Surge 设置里的 HTTP API 与 MCP。
+
+[Panel]
+MemoryTraffic = title="内存流量实时监控",content="正在读取 Surge 状态…",style=info,script-name=memory-traffic,update-interval=60
+Tailscale-Mesh = script-name=Tailscale-Mesh, update-interval=60
+
+[Script]
+Tailscale-Mesh = type=generic, timeout=20, argument=tailnet={{{TAILNET}}}&apikey={{{API_KEY}}}&max_visible={{{MAX_VISIBLE}}}&hide_dup={{{HIDE_DUP}}}&clean_dup={{{CLEAN_DUP}}}&dry_run={{{DRY_RUN}}}&min_offline_hours={{{MIN_OFFLINE_HOURS}}}, script-path={{{SCRIPT_PATH}}}, script-update-interval=3600
+memory-traffic = type=generic,timeout=30,argument=panel=memory,script-path={{{SCRIPT_PATH}}},script-update-interval=3600
+memory-traffic-profile-reloaded = type=event,event-name=profile-reloaded,timeout=10,argument=panel=memory&invalidate-policy-cache,script-path={{{SCRIPT_PATH}}},script-update-interval=3600
+memory-traffic-engine-started = type=event,event-name=engine-started,timeout=10,argument=panel=memory&invalidate-policy-cache,script-path={{{SCRIPT_PATH}}},script-update-interval=3600
+Surge 运行时长-记录启动 = type=event,event-name=engine-started,argument=record,script-path={{{SCRIPT_PATH}}},script-update-interval=3600,timeout=10
+Surge 运行时长-记录重载 = type=event,event-name=profile-reloaded,argument=record,script-path={{{SCRIPT_PATH}}},script-update-interval=3600,timeout=10
