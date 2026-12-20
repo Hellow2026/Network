@@ -10,10 +10,10 @@ Tailscale-Mesh = script-name=Tailscale-Mesh, update-interval=60
 WG-Loopback = title="𝓦𝓰𝓛𝓸𝓸𝓹𝓫𝓪𝓬𝓴",content="正在读取回环状态…",style=info,script-name=wg-loopback,update-interval=60
 
 [Script]
-Tailscale-Mesh = type=generic, timeout=30, argument=tailnet={{{TAILNET}}}&apikey={{{API_KEY}}}&max_visible={{{MAX_VISIBLE}}}&hide_dup={{{HIDE_DUP}}}&clean_dup={{{CLEAN_DUP}}}&dry_run={{{DRY_RUN}}}&min_offline_hours={{{MIN_OFFLINE_HOURS}}}, script-path={{{SCRIPT_PATH}}}, script-update-interval=3600
-wg-loopback = type=generic,timeout=30,argument=panel=wg,script-path={{{SCRIPT_PATH}}},script-update-interval=3600
-memory-traffic = type=generic,timeout=30,argument=panel=memory,script-path={{{SCRIPT_PATH}}},script-update-interval=3600
-memory-traffic-profile-reloaded = type=event,event-name=profile-reloaded,timeout=10,argument=panel=memory&invalidate-policy-cache,script-path={{{SCRIPT_PATH}}},script-update-interval=3600
-memory-traffic-engine-started = type=event,event-name=engine-started,timeout=10,argument=panel=memory&invalidate-policy-cache,script-path={{{SCRIPT_PATH}}},script-update-interval=3600
-Surge 运行时长-记录启动 = type=event,event-name=engine-started,argument=record,script-path={{{SCRIPT_PATH}}},script-update-interval=3600,timeout=10
-Surge 运行时长-记录重载 = type=event,event-name=profile-reloaded,argument=record,script-path={{{SCRIPT_PATH}}},script-update-interval=3600,timeout=10
+Tailscale-Mesh = type=generic, timeout=30, argument=tailnet={{{TAILNET}}}&apikey={{{API_KEY}}}&max_visible={{{MAX_VISIBLE}}}&hide_dup={{{HIDE_DUP}}}&clean_dup={{{CLEAN_DUP}}}&dry_run={{{DRY_RUN}}}&min_offline_hours={{{MIN_OFFLINE_HOURS}}}, script-path={{{SCRIPT_PATH}}}, script-update-interval=60
+wg-loopback = type=generic,timeout=30,argument=panel=wg,script-path={{{SCRIPT_PATH}}},script-update-interval=60
+memory-traffic = type=generic,timeout=30,argument=panel=memory,script-path={{{SCRIPT_PATH}}},script-update-interval=60
+memory-traffic-profile-reloaded = type=event,event-name=profile-reloaded,timeout=10,argument=panel=memory&invalidate-policy-cache,script-path={{{SCRIPT_PATH}}},script-update-interval=60
+memory-traffic-engine-started = type=event,event-name=engine-started,timeout=10,argument=panel=memory&invalidate-policy-cache,script-path={{{SCRIPT_PATH}}},script-update-interval=60
+Surge 运行时长-记录启动 = type=event,event-name=engine-started,argument=record,script-path={{{SCRIPT_PATH}}},script-update-interval=60,timeout=10
+Surge 运行时长-记录重载 = type=event,event-name=profile-reloaded,argument=record,script-path={{{SCRIPT_PATH}}},script-update-interval=60,timeout=10
