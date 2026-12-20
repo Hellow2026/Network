@@ -713,9 +713,36 @@ if (mode === "record") {
 
 }else{
 
+function __fmtBytes(n){ if(n==null||!isFinite(n)) return "—"; var u=["B","KiB","MiB","GiB","TiB"],i=0; while(n>=1024&&i<4){n/=1024;i++;} return n.toFixed(i?2:0)+" "+u[i]; }
+function __findTraffic(o,depth){
+  if(!o||depth>6) return null;
+  if(typeof o==="string"){ var m=o.match(/(\d+(?:\.\d+)?)\s*(KiB|MiB|GiB|KB|MB|GB|B)\b/); return m?parseFloat(m[1])*({B:1,KiB:1024,MiB:1048576,GiB:1073741824,KB:1000,MB:1e6,GB:1e9}[m[2]]):null; }
+  if(typeof o!=="object") return null;
+  var keys=Object.keys(o);
+  for(var i=0;i<keys.length;i++){ var k=keys[i].toLowerCase();
+    if(/(traffic|bytes|transfer|usage|total)/.test(k) && typeof o[keys[i]]==="number") return o[keys[i]];
+  }
+  for(var j=0;j<keys.length;j++){ var v=__findTraffic(o[keys[j]],depth+1); if(v!=null) return v; }
+  return null;
+}
+function __fetchTraffic(cb){
+  try{
+   $httpAPI("POST","/v1/mcp",{jsonrpc:"2.0",id:"wg",method:"tools/call",params:{name:"get_proxy_runtime_status",arguments:{policy:"LocalLoop-B"}}},function(reply){
+     var val=null;
+     try{ var rpc=typeof reply==="string"?JSON.parse(reply):reply; var res=rpc&&rpc.result; val=res&&res.structuredContent;
+       if(val==null&&res&&res.content){ var tx=res.content.filter(function(c){return c&&c.type==="text";}).map(function(c){return c.text;}).join("\n"); if(tx){try{val=JSON.parse(tx);}catch(_){val=tx;}} }
+     }catch(_){}
+     var n=__findTraffic(val,0);
+     cb(n==null?"回环流量：暂无数据":"回环流量："+__fmtBytes(n));
+   });
+  }catch(_){ cb("回环流量：暂无数据"); }
+}
+
 var __wgLine=""; var __wgIps=null; var __origDone=$done;
-function __wgCb(out){ __wgLine="\n\n【WG回环信息】\n"+(out&&out.content?out.content:"");
- $done=function(panel){ if(panel&&panel.content) panel.content+=__wgLine; __origDone(panel); };
+function __wgCb(out){
+ __fetchTraffic(function(tline){
+  __wgLine="\n\n【WG回环信息】\n"+(out&&out.content?out.content:"")+"\n"+tline;
+  $done=function(panel){ if(panel&&panel.content) panel.content+=__wgLine; __origDone(panel); };
 // ============================================================
 // Surge Panel Script: Tailscale Mesh Topology Monitor & Ghost Node Cleaner
 // Version: 1.3.0 (Community Edition)
@@ -1330,6 +1357,7 @@ safeRun(function main() {
   );
 });
 
+ });
 }
 // ============================================================
 // 𝓦𝓰𝓛𝓸𝓸𝓹𝓫𝓪𝓬𝓴 · 检查 + 生成密钥（合并版）
