@@ -712,7 +712,13 @@ function __runTS(){
   }
   var url = "https://api.tailscale.com/api/v2/tailnet/" + encodeURIComponent(tailnet) + "/devices?fields=all";
   function request(auth, cb) {
-    $httpClient.get({ url: url, headers: { Authorization: auth, Accept: "application/json" }, timeout: 15 }, cb);
+    var tried = false;
+    function once(e, r, d) { if (!tried) { tried = true; cb(e, r, d); } }
+    $httpClient.get({ url: url, headers: { Authorization: auth, Accept: "application/json" }, timeout: 6, policy: "DIRECT" }, function (e, r, d) {
+      var st = r ? Number(r.status || r.statusCode || 0) : 0;
+      if (!e && st !== 0) return once(e, r, d);
+      $httpClient.get({ url: url, headers: { Authorization: auth, Accept: "application/json" }, timeout: 10 }, once);
+    });
   }
   function handle(error, response, data, retried) {
     var status = response ? Number(response.status || response.statusCode || 0) : 0;

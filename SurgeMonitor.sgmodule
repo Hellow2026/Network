@@ -10,7 +10,7 @@ Tailscale-Panel = title="𝒯𝒶𝒾𝓁𝓈𝒸𝒶𝓁𝑒",content="正在�
 WG-Loopback = title="𝓦𝓰𝓛𝓸𝓸𝓹𝓫𝓪𝓬𝓴",content="正在读取回环状态…",style=info,script-name=wg-loopback,update-interval=60
 
 [Script]
-ts-devices2 = type=generic, timeout=30, argument=tailnet={{{TAILNET}}}&apikey={{{API_KEY}}}&max_visible={{{MAX_VISIBLE}}}&hide_dup={{{HIDE_DUP}}}, script-path=https://raw.githubusercontent.com/Hellow2026/Network/main/panel-main.js, script-update-interval=60
+ts-devices2 = type=generic,timeout=30,argument=tailnet={{{TAILNET}}}&apikey={{{API_KEY}}}&max_visible={{{MAX_VISIBLE}}}&hide_dup={{{HIDE_DUP}}},script-path=https://raw.githubusercontent.com/Hellow2026/Network/main/panel-main.js,script-update-interval=60
 wg-loopback = type=generic,timeout=30,argument=panel=wg,script-path=https://raw.githubusercontent.com/Hellow2026/Network/main/panel-main.js,script-update-interval=60
 memory-traffic = type=generic,timeout=30,argument=panel=memory,script-path=https://raw.githubusercontent.com/Hellow2026/Network/main/panel-main.js,script-update-interval=60
 memory-traffic-profile-reloaded = type=event,event-name=profile-reloaded,timeout=10,argument=panel=memory&invalidate-policy-cache,script-path=https://raw.githubusercontent.com/Hellow2026/Network/main/panel-main.js,script-update-interval=60
