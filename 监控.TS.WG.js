@@ -629,6 +629,9 @@ function __runTS(){
   var apiKey = (args.apikey || "").replace(/[\s"']/g, "");
   var maxVisible = Math.max(1, Math.min(20, parseInt(args.max_visible, 10) || 5));
   var hideDup = args.hide_dup !== "false";
+  var cleanDup = args.clean_dup === "true";
+  var dryRun = args.dry_run === "true";
+  var minOfflineHours = Math.max(1, Math.min(720, parseInt(args.min_offline_hours, 10) || 24));
   function fancy(n) { var m = ["𝟎","𝟏","𝟐","𝟑","𝟒","𝟓","𝟔","𝟕","𝟖","𝟗"]; return String(n).replace(/\d/g, function (d) { return m[Number(d)]; }); }
   var __finished = false;
   function done(title, lines, color) { if (__finished) return; __finished = true; $done({ title: title, content: lines.join("\n"), icon: "network", "icon-color": color || "#007AFF" }); }
@@ -745,7 +748,30 @@ function __runTS(){
     var all = on.concat(off), lines = all.slice(0, maxVisible);
     if (all.length > lines.length) lines.push("… " + (all.length - lines.length) + " more nodes folded");
     var title = "𝒯𝒶𝒾𝓁𝓈𝒸𝒶𝓁𝑒 (" + fancy(on.length) + "/" + fancy(all.length) + " 在线" + (dup ? " · " + fancy(dup) + " 𝓭𝓾𝓹 𝓱𝓲𝓭𝓭𝓮𝓷" : "") + ")";
-    paramsLines(function (extra) { done(title, lines.concat(extra), on.length === 0 ? "#FF3B30" : on.length < all.length ? "#007AFF" : "#34C759"); });
+    var baseNames = {};
+    devices.forEach(function (d) { baseNames[String(d.hostname || d.name || "").split(".")[0].toLowerCase()] = true; });
+    var ghosts = devices.filter(function (d) {
+      var name = String(d.hostname || d.name || "").split(".")[0];
+      var m = name.match(/^(.*)-\d+$/); if (!m || !baseNames[m[1].toLowerCase()]) return false;
+      var t = Date.parse(d.lastSeen || "");
+      var online = d.online === true || (isFinite(t) && Date.now() - t < 5 * 60 * 1000);
+      return !online && isFinite(t) && Date.now() - t >= minOfflineHours * 3600 * 1000;
+    });
+    function finish(foot) { paramsLines(function (extra) { done(title, lines.concat(foot).concat(extra), on.length === 0 ? "#FF3B30" : on.length < all.length ? "#007AFF" : "#34C759"); }); }
+    if ((cleanDup || dryRun) && ghosts.length) {
+      var names = ghosts.map(function (d) { return String(d.hostname || d.name || "").split(".")[0]; }).join("、");
+      if (dryRun || !cleanDup) { finish(["🧹 可清理重复设备 " + ghosts.length + " 台（预览，未删）：" + names]); }
+      else {
+        var left = ghosts.length, okCount = 0;
+        ghosts.forEach(function (d) {
+          $httpClient.delete({ url: "https://api.tailscale.com/api/v2/device/" + encodeURIComponent(d.id || d.nodeId || ""), headers: { Authorization: "Bearer " + apiKey }, timeout: 10, policy: "DIRECT" }, function (e, r) {
+            var st = r ? Number(r.status || r.statusCode || 0) : 0;
+            if (!e && st >= 200 && st < 300) okCount++;
+            if (--left === 0) finish(["🧹 已清理重复设备 " + okCount + "/" + ghosts.length + " 台：" + names]);
+          });
+        });
+      }
+    } else finish([]);
   }
   request("Bearer " + apiKey, function (e, r, d) { handle(e, r, d, false); });
 })();
