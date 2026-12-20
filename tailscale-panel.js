@@ -197,67 +197,20 @@ function finishPanel(onlineList, offlineList, unknownList, maxVisible, statusSuf
 
   var unknownTag = unknownList.length > 0 ? " · " + unknownList.length + " unknown" : "";
 
-  var panelTitle = "Tailscale (" + onlineCount + "/" + totalCount + " 在线" + unknownTag + (statusSuffix || "") + ")";
-  function emit(extra) {
-    $done({ title: panelTitle, content: visibleLines.concat(extra || []).join("\n"), icon: "network", "icon-color": iconColor });
-  }
-  // Compact Surge memory/traffic via local MCP, appended to same panel.
-  var stats = {}, pendingStats = 2, emitted = false;
-  function fmtSize(v) {
-    if (v == null || !isFinite(v)) return "—";
-    var u = ["B","KiB","MiB","GiB","TiB"], i = 0;
-    while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
-    return (i ? v.toFixed(1) : Math.round(v)) + u[i];
-  }
-  function statsDone() {
-    if (emitted || --pendingStats > 0) return;
-    emitted = true;
-    var lines = [];
-    if (stats.memory != null || stats.uptime != null) {
-      var up = stats.uptime == null ? "—" : Math.floor(stats.uptime/3600) + "h" + Math.floor(stats.uptime%3600/60) + "m";
-      lines.push("内存 " + fmtSize(stats.memory) + " · 运行 " + up);
-    }
-    if (stats.downSpeed != null || stats.upSpeed != null) {
-      lines.push("↓" + fmtSize(stats.downSpeed) + "/s ↑" + fmtSize(stats.upSpeed) + "/s · ↓" + fmtSize(stats.down) + " ↑" + fmtSize(stats.up));
-    }
-    emit(lines);
-  }
-  function mcpCall(type, cb) {
-    try {
-      $httpAPI("POST", "/v1/mcp", { jsonrpc: "2.0", id: type, method: "tools/call",
-        params: { name: "dump_runtime_data", arguments: { type: type } } }, function (reply) {
-        var val = null;
-        try {
-          var rpc = typeof reply === "string" ? JSON.parse(reply) : reply;
-          var res = rpc && rpc.result;
-          val = res && res.structuredContent;
-          if (val == null && res && res.content) {
-            var t = res.content.filter(function(c){return c && c.type==="text";}).map(function(c){return c.text;}).join("\n");
-            if (t) val = JSON.parse(t);
-          }
-        } catch (_) {}
-        cb(val);
-      });
-    } catch (_) { cb(null); }
-  }
-  mcpCall("performance", function (d) {
-    if (d) { stats.memory = Number(d["memory-bytes"]); stats.uptime = Number(d.uptime); }
-    statsDone();
+  $done({
+    title:
+      "Tailscale Mesh (" +
+      onlineCount +
+      "/" +
+      totalCount +
+      " Online" +
+      unknownTag +
+      (statusSuffix || "") +
+      ")",
+    content: visibleLines.join("\n"),
+    icon: "network",
+    "icon-color": iconColor
   });
-  mcpCall("traffic", function (d) {
-    if (d && d.interface) {
-      var down=0, up=0, ds=0, us=0, any=false;
-      for (var name in d.interface) {
-        if (/^lo\d*$/i.test(name)) continue;
-        var r = d.interface[name] || {};
-        down += Number(r["in"]) || 0; up += Number(r.out) || 0;
-        ds += Number(r.inCurrentSpeed) || 0; us += Number(r.outCurrentSpeed) || 0; any = true;
-      }
-      if (any) { stats.down=down; stats.up=up; stats.downSpeed=ds; stats.upSpeed=us; }
-    }
-    statsDone();
-  });
-  setTimeout(function () { if (!emitted) { emitted = true; emit([]); } }, 6000);
 }
 
 safeRun(function main() {
