@@ -760,7 +760,7 @@ function __wgCb(out){
   var hideDup = args.hide_dup !== "false";
   function fancy(n) { return String(n).replace(/\d/g, function (d) { return "𝟎𝟏𝟐𝟑𝟒𝟓𝟔𝟕𝟖𝟗"[d]; }); }
   function done(title, lines, color) { $done({ title: title, content: lines.join("\n"), icon: "network", "icon-color": color || "#007AFF" }); }
-  if (!apiKey || apiKey.indexOf("xxx") !== -1 || apiKey.indexOf("{{{") !== -1) {
+  if (!apiKey || apiKey === "tskey-api-xxx" || apiKey.indexOf("{{{") !== -1) {
     done("𝒯𝒶𝒾𝓁𝓈𝒸𝒶𝓁𝑒 · 异常", ["😅 未填 API_KEY", "模块编辑参数里填 tskey-api- 开头的令牌"], "#FF3B30"); return;
   }
   function rel(iso) {

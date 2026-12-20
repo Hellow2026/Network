@@ -6,11 +6,11 @@
 
 [Panel]
 MemoryTraffic = title="内存流量实时监控",content="正在读取 Surge 状态…",style=info,script-name=memory-traffic,update-interval=60
-Tailscale-Mesh = script-name=Tailscale-Mesh, update-interval=60
+Tailscale-Panel = script-name=Tailscale-Panel, update-interval=60
 WG-Loopback = title="𝓦𝓰𝓛𝓸𝓸𝓹𝓫𝓪𝓬𝓴",content="正在读取回环状态…",style=info,script-name=wg-loopback,update-interval=60
 
 [Script]
-Tailscale-Mesh = type=generic, timeout=30, argument=tailnet={{{TAILNET}}}&apikey={{{API_KEY}}}&max_visible={{{MAX_VISIBLE}}}&hide_dup={{{HIDE_DUP}}}&clean_dup={{{CLEAN_DUP}}}&dry_run={{{DRY_RUN}}}&min_offline_hours={{{MIN_OFFLINE_HOURS}}}, script-path={{{SCRIPT_PATH}}}, script-update-interval=60
+Tailscale-Panel = type=generic, timeout=30, argument=tailnet={{{TAILNET}}}&apikey={{{API_KEY}}}&max_visible={{{MAX_VISIBLE}}}&hide_dup={{{HIDE_DUP}}}&clean_dup={{{CLEAN_DUP}}}&dry_run={{{DRY_RUN}}}&min_offline_hours={{{MIN_OFFLINE_HOURS}}}, script-path={{{SCRIPT_PATH}}}, script-update-interval=60
 wg-loopback = type=generic,timeout=30,argument=panel=wg,script-path={{{SCRIPT_PATH}}},script-update-interval=60
 memory-traffic = type=generic,timeout=30,argument=panel=memory,script-path={{{SCRIPT_PATH}}},script-update-interval=60
 memory-traffic-profile-reloaded = type=event,event-name=profile-reloaded,timeout=10,argument=panel=memory&invalidate-policy-cache,script-path={{{SCRIPT_PATH}}},script-update-interval=60
