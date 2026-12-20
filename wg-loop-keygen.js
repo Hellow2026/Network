@@ -234,8 +234,10 @@ function run() {
           var text = "";
           try { text = JSON.stringify(resp || {}); } catch (e) {}
           var hs = text.match(/handshake[^0-9]*([0-9]+)/i);
-          if (hs && Number(hs[1]) > 0) done4(ok("😋 𝐿𝑜𝑜𝓅𝒷𝒶𝒸𝓀 𝒪𝒦\n配置正常，隧道已有握手记录"));
-          else done4(ok("😋 𝐿𝑜𝑜𝓅𝒷𝒶𝒸𝓀 𝒪𝒦\n配置正常（暂无握手记录，用一次 10.7.0.1 再看）"));
+          var traffic = text.match(/"(?:rx|tx|received|sent)[^"]*"\s*:\s*([1-9][0-9]*)/i);
+          if ((hs && Number(hs[1]) > 0) || traffic || /"connected"\s*:\s*true/i.test(text))
+            done4(ok("😋 𝐿𝑜𝑜𝓅𝒷𝒶𝒸𝓀 𝒪𝒦\n配置正常，隧道已连通"));
+          else done4(ok("😋 𝐿𝑜𝑜𝓅𝒷𝒶𝒸𝓀 𝒪𝒦\n配置正常（运行状态未确认）"));
         });
       } catch (e) { if (!settled) { settled = true; done4(ok()); } }
       return;
