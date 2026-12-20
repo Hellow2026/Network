@@ -426,9 +426,10 @@ if(__arg.indexOf("panel=memory")!==-1){
         if (doRestart) {
             try { $httpAPI('POST', '/v1/mcp', { jsonrpc: '2.0', id: 99, method: 'tools/call', params: { name: 'restart_engine', arguments: {} } }, function () {}); } catch (_) {}
         }
+        var memMiB = memory === null ? null : memory / 1048576;
         $done({ title: title, content: lines.join('\n'),
-            icon: partial || !hasStats ? 'exclamationmark.triangle.fill' : 'speedometer',
-            'icon-color': !hasStats ? '#FF3B30' : partial ? '#FF9500' : '#4A90E2' });
+            icon: !hasStats ? 'exclamationmark.triangle.fill' : memMiB !== null && memMiB >= 45 ? 'flame.fill' : 'speedometer',
+            'icon-color': !hasStats || (memMiB !== null && memMiB >= 45) ? '#FF3B30' : (memMiB !== null && memMiB >= 35) || partial ? '#FFCC00' : '#4A90E2' });
     }
 
     call('dump_runtime_data', { type: 'performance' }, true, function (data, error) {
@@ -629,7 +630,7 @@ function __runTS(){
   var minOfflineHours = Math.max(1, Math.min(720, parseInt(args.min_offline_hours, 10) || 24));
   function fancy(n) { var m = ["𝟎","𝟏","𝟐","𝟑","𝟒","𝟓","𝟔","𝟕","𝟖","𝟗"]; return String(n).replace(/\d/g, function (d) { return m[Number(d)]; }); }
   var __finished = false;
-  function done(title, lines, color) { if (__finished) return; __finished = true; var now = new Date(); var pad = function (n) { return (n < 10 ? "0" : "") + n; }; var wg = __wgOut || {}; var wgLines = ["", "【𝒲𝒾𝓇𝑒𝒢𝓊𝒶𝓇𝒹 ℒ𝑜𝑜𝓅𝒷𝒶𝒸𝓀】"].concat(String(wg.content || "😅 WG 状态暂不可用").split("\n")); if (__wgTraffic) wgLines.push(__wgTraffic); wgLines.push("更新时间：" + pad(now.getHours()) + ":" + pad(now.getMinutes()) + ":" + pad(now.getSeconds())); $done({ title: title, content: lines.concat(wgLines).join("\n"), icon: wg.icon || "checkmark.circle.fill", "icon-color": wg.style === "error" ? (wg["icon-color"] || "#FF3B30") : (color || "#007AFF") }); }
+  function done(title, lines, color) { if (__finished) return; __finished = true; var now = new Date(); var pad = function (n) { return (n < 10 ? "0" : "") + n; }; var wg = __wgOut || {}; var wgLines = ["", "【𝒲𝒾𝓇𝑒𝒢𝓊𝒶𝓇𝒹 ℒ𝑜𝑜𝓅𝒷𝒶𝒸𝓀】"].concat(String(wg.content || "😅 WG 状态暂不可用").split("\n")); if (__wgTraffic) wgLines.push(__wgTraffic); wgLines.push("更新时间：" + pad(now.getHours()) + ":" + pad(now.getMinutes()) + ":" + pad(now.getSeconds())); $done({ title: title, content: lines.concat(wgLines).join("\n"), style: wg.style || "info", icon: wg.style === "error" ? "exclamationmark.triangle.fill" : "point.3.connected.trianglepath.dotted", "icon-color": wg.style === "error" ? "#FF3B30" : (color || "#007AFF") }); }
   setTimeout(function () { done("𝒯𝒶𝒾𝓁𝓈𝒸𝒶𝓁𝑒 𝒲𝒾𝓇𝑒𝒢𝓊𝒶𝓇𝒹 · 异常", ["😅 请求超时", "api.tailscale.com 没响应，检查节点或规则"], "#FF3B30"); }, 20000);
 
   if (!apiKey || apiKey === "tskey-api-xxx" || apiKey.indexOf("{{{") !== -1) {
