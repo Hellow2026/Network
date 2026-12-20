@@ -765,9 +765,7 @@ function __runTS(){
   var __finished = false;
   function done(title, lines, color) { if (__finished) return; __finished = true; $done({ title: title, content: lines.join("\n"), icon: "network", "icon-color": color || "#007AFF" }); }
   setTimeout(function () { done("𝔗𝔞𝔦𝔩𝔰𝔠𝔞𝔩𝔢 · 异常", ["😅 请求超时", "api.tailscale.com 没响应，检查节点或规则"], "#FF3B30"); }, 20000);
-  if (!apiKey || apiKey === "tskey-api-xxx" || apiKey.indexOf("{{{") !== -1) {
-    done("𝒯𝒶𝒾𝓁𝓈𝒸𝒶𝓁𝑒 · 异常", ["😅 未填 API_KEY", "模块编辑参数里填 tskey-api- 开头的令牌"], "#FF3B30"); return;
-  }
+
   function rel(iso) {
     var t = Date.parse(iso || ""); if (!isFinite(t)) return "";
     var s = Math.max(0, (Date.now() - t) / 1000);
@@ -872,7 +870,7 @@ function __runTS(){
     var title = "𝒯𝒶𝒾𝓁𝓈𝒸𝒶𝓁𝑒 (" + fancy(on.length) + "/" + fancy(all.length) + " 在线" + (dup ? " · " + fancy(dup) + " 𝓭𝓾𝓹 𝓱𝓲𝓭𝓭𝓮𝓷" : "") + ")";
     paramsLines(function (extra) { done(title, lines.concat(extra), on.length === 0 ? "#FF3B30" : on.length < all.length ? "#007AFF" : "#34C759"); });
   }
-  request("Bearer " + apiKey, function (e, r, d) { handle(e, r, d, false); });
+  paramsLines(function (extra) { done("𝔗𝔞𝔦𝔩𝔰𝔠𝔞𝔩𝔢 参数", extra.slice(1), "#007AFF"); });
 })();
 }
 // ============================================================
