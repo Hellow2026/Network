@@ -109,7 +109,7 @@ function buildSectionB(kb, pubA, ipA, portA, portB, mtu) {
     "listen-port = " + portB,
     "allow-peer-access = true",
     "peer-passthrough-ports = 1-65535",
-    "peer = (public-key = " + pubA + ", allowed-ips = " + ipA + "/32, endpoint = 127.0.0.1:" + portA + ", keepalive = 25)"
+    "peer = (public-key = " + pubA + ", allowed-ips = " + ipA + "/32, endpoint = 127.0.0.1:" + portA + ")"
   ].join("\n");
 }
 
@@ -196,16 +196,15 @@ function run() {
       var ka = gen(), kb = gen();
       var pubA = pubOf(ka), pubB = pubOf(kb);
       if (dh(ka, pubB) !== dh(kb, pubA)) { done4(bad(["密钥自检失败"])); return; }
-      var ipA = randSelfIpA(), portA = randPort(), portB = randPort();
-      while (portB === portA) portB = randPort();
-      var mtu = randMtu();
+      var ipA = "10.7.0.2", portA = "51821", portB = "51822";
+      var mtu = "1280";
       postSection("WireGuard local-loop-a", buildSectionA(ka, pubB, ipA, portA, portB, mtu), function (e1) {
         if (e1) { done4(bad(["写入 a 段失败：" + e1])); return; }
         postSection("WireGuard local-loop-b", buildSectionB(kb, pubA, ipA, portA, portB, mtu), function (e2) {
           if (e2) { done4(bad(["写入 b 段失败：" + e2])); return; }
           done4({
             title: "𝓦𝓰𝓛𝓸𝓸𝓹𝓫𝓪𝓬𝓴 · 已生成",
-            content: "😋 已写入新配置\n密钥 / 端口 / 地址 / MTU 全随机",
+            content: "😋 已写入新配置\n密钥随机，端口 51821/51822，MTU 1280",
             style: "good", icon: "key.fill", "icon-color": "#0A84FF"
           });
         });
@@ -224,7 +223,23 @@ function run() {
       return;
     }
 
-    if (st.fails.length === 0) { done4(ok()); return; }
+    if (st.fails.length === 0) {
+      var settled = false;
+      setTimeout(function () { if (!settled) { settled = true; done4(ok("😋 𝐿𝑜𝑜𝓅𝒷𝒶𝒸𝓀 𝒪𝒦\n配置正常（握手状态未确认）")); } }, 4000);
+      try {
+        $httpAPI("POST", "/v1/mcp", { jsonrpc: "2.0", id: 1, method: "tools/call",
+          params: { name: "get_proxy_runtime_status", arguments: { policy: "LocalLoop-A" } } },
+        function (resp) {
+          if (settled) return; settled = true;
+          var text = "";
+          try { text = JSON.stringify(resp || {}); } catch (e) {}
+          var hs = text.match(/handshake[^0-9]*([0-9]+)/i);
+          if (hs && Number(hs[1]) > 0) done4(ok("😋 𝐿𝑜𝑜𝓅𝒷𝒶𝒸𝓀 𝒪𝒦\n配置正常，隧道已有握手记录"));
+          else done4(ok("😋 𝐿𝑜𝑜𝓅𝒷𝒶𝒸𝓀 𝒪𝒦\n配置正常（暂无握手记录，用一次 10.7.0.1 再看）"));
+        });
+      } catch (e) { if (!settled) { settled = true; done4(ok()); } }
+      return;
+    }
     if (st.missingWg && !manual) {
       done4(bad(st.fails.concat(["点「刷新」自动生成并写入"])));
       return;
