@@ -192,8 +192,17 @@ function run() {
     if (!profile) { done4(bad(["读取配置失败"])); return; }
     var st = checkProfile(profile);
 
+    // ---- 连点两次刷新 → 重新生成密钥 ----
+    var regen = false;
+    if (manual && !st.missingWg) {
+      try {
+        var lastTap = Number($persistentStore.read("wg_loop_last_tap") || 0);
+        if (Date.now() - lastTap < 20000) regen = true;
+        $persistentStore.write(String(Date.now()), "wg_loop_last_tap");
+      } catch (e) {}
+    }
     // ---- 自动修复：缺 WireGuard 段 → 生成并写入 ----
-    if (st.missingWg && manual) {
+    if ((st.missingWg || regen) && manual) {
       var ka = gen(), kb = gen();
       var pubA = pubOf(ka), pubB = pubOf(kb);
       if (dh(ka, pubB) !== dh(kb, pubA)) { done4(bad(["密钥自检失败"])); return; }
