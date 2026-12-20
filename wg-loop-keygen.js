@@ -64,6 +64,7 @@ function valueOf(block, key) {
 }
 
 function ok(content) {
+  if (!content && typeof __wgIps !== "undefined" && __wgIps) content = "😋 𝐿𝑜𝑜𝓅𝒷𝒶𝒸𝓀 𝒪𝒦\nA " + __wgIps.ipa + " · B " + __wgIps.ipb;
   return { title: "𝓦𝓰𝓛𝓸𝓸𝓹𝓫𝓪𝓬𝓴", content: content || "😋 𝐿𝑜𝑜𝓅𝒷𝒶𝒸𝓀 𝒪𝒦", style: "good", icon: "checkmark.circle.fill", "icon-color": "#34C759" };
 }
 
@@ -154,7 +155,7 @@ function checkProfile(profile) {
   if (missingTun) fails.push("tun-included-routes 缺 10.7.0.1/32");
   if (!has(profile, "application/pairing\\+tlv8")) fails.push("缺 pairing 关键字");
   if (has(rewrite, "10\\.7\\.0\\.1")) fails.push("IP Rewrite 占用了 10.7.0.1");
-  return { fails: fails, missingWg: missingWg, missingTun: missingTun };
+  return { fails: fails, missingWg: missingWg, missingTun: missingTun, ipa: (typeof ipa!=="undefined"?ipa:""), ipb: (typeof ipb!=="undefined"?ipb:"") };
 }
 
 function postSection(name, content, cb) {
@@ -190,7 +191,7 @@ function run() {
   $httpAPI("GET", "/v1/profiles/current?sensitive=1", null, function (resp) {
     var profile = (resp && resp.profile) || "";
     if (!profile) { done4(bad(["读取配置失败"])); return; }
-    var st = checkProfile(profile);
+    var st = checkProfile(profile); __wgIps = st;
 
     // ---- 自动修复：缺 WireGuard 段 → 生成并写入 ----
     if (st.missingWg && manual) {
@@ -205,7 +206,7 @@ function run() {
           if (e2) { done4(bad(["写入 b 段失败：" + e2])); return; }
           done4({
             title: "𝓦𝓰𝓛𝓸𝓸𝓹𝓫𝓪𝓬𝓴 · 已生成",
-            content: "😋 已写入新配置\n密钥随机，端口 51821/51822，MTU 1280",
+            content: "😋 已写入新配置\nA 10.7.0.2 · B 10.7.0.1",
             style: "good", icon: "key.fill", "icon-color": "#0A84FF"
           });
         });
