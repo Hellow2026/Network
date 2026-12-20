@@ -1,15 +1,11 @@
 #!name=Tailscale Mesh Status Panel
-#!desc=Tailscale 设备在线状态 + Surge 内存流量监控
+#!desc=Tailscale 设备在线状态 + Surge 内存流量（单面板精简版）
 #!category=DevOps & Mesh Network
 #!arguments=TAILNET:-,API_KEY:tskey-api-xxx,MAX_VISIBLE:5,HIDE_DUP:true,CLEAN_DUP:false,DRY_RUN:false,MIN_OFFLINE_HOURS:24,SCRIPT_PATH:https://raw.githubusercontent.com/Hellow2026/Network/main/tailscale-panel.js
-#!arguments-desc=API_KEY: 填你的 Tailscale API access token（tskey-api- 开头），其他保持默认
+#!arguments-desc=API_KEY: 填你的 Tailscale API access token（tskey-api- 开头），其他保持默认。内存流量需开启 Surge 设置里的 HTTP API 与 MCP。
 
 [Panel]
-Tailscale-Mesh = script-name=Tailscale-Mesh, update-interval=300
-MemoryTraffic = title="内存流量监控",content="正在读取 Surge 状态…",style=info,script-name=memory-traffic,update-interval=10
+Tailscale-Mesh = script-name=Tailscale-Mesh, update-interval=60
 
 [Script]
-Tailscale-Mesh = type=generic, timeout=20, argument=tailnet={{{TAILNET}}}&apikey={{{API_KEY}}}&max_visible={{{MAX_VISIBLE}}}&hide_dup={{{HIDE_DUP}}}&clean_dup={{{CLEAN_DUP}}}&dry_run={{{DRY_RUN}}}&min_offline_hours={{{MIN_OFFLINE_HOURS}}}, script-path={{{SCRIPT_PATH}}}
-memory-traffic = type=generic,timeout=30,script-path=https://raw.githubusercontent.com/zhiaon/Modules/main/surge_scripts/memory-traffic.js,script-update-interval=86400
-memory-traffic-profile-reloaded = type=event,event-name=profile-reloaded,timeout=10,script-path=https://raw.githubusercontent.com/zhiaon/Modules/main/surge_scripts/memory-traffic.js,script-update-interval=86400,argument=invalidate-policy-cache
-memory-traffic-engine-started = type=event,event-name=engine-started,timeout=10,script-path=https://raw.githubusercontent.com/zhiaon/Modules/main/surge_scripts/memory-traffic.js,script-update-interval=86400,argument=invalidate-policy-cache
+Tailscale-Mesh = type=generic, timeout=20, argument=tailnet={{{TAILNET}}}&apikey={{{API_KEY}}}&max_visible={{{MAX_VISIBLE}}}&hide_dup={{{HIDE_DUP}}}&clean_dup={{{CLEAN_DUP}}}&dry_run={{{DRY_RUN}}}&min_offline_hours={{{MIN_OFFLINE_HOURS}}}, script-path={{{SCRIPT_PATH}}}, script-update-interval=3600
