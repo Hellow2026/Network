@@ -236,11 +236,16 @@ function finishPanel(onlineList, offlineList, unknownList, maxVisible, statusSuf
       lines.push("IPv4：" + lab(ts.selfIPv4));
       if (ts.selfIPv6) lines.push("IPv6：" + ts.selfIPv6);
       var derp = Array.isArray(ts.derpConnections) ? ts.derpConnections : null;
-      var conn = 0;
-      if (derp) derp.forEach(function(d){ if (d && d.connected === true) conn++; });
-      lines.push("DERP：" + String(ts.homeDERPRegionCode || "—").toUpperCase()
+      var conn = 0, disconn = 0;
+      if (derp) derp.forEach(function(d){
+        if (d && d.connected === true) conn++;
+        if (d && d.connected === false) disconn++;
+      });
+      var cities = { hkg: "香港", tok: "东京", sin: "新加坡", tpe: "台北", syd: "悉尼", lax: "洛杉矶", sjc: "圣何塞", fra: "法兰克福", lhr: "伦敦", cdg: "巴黎", ams: "阿姆斯特丹" };
+      var code = String(ts.homeDERPRegionCode || "").toLowerCase();
+      lines.push("DERP：" + (cities[code] || String(ts.homeDERPRegionCode || "—").toUpperCase())
         + (ts.homeDERPRegionID ? " #" + ts.homeDERPRegionID : "")
-        + (derp ? " · 已连 " + conn + "/" + derp.length : ""));
+        + (derp ? " · 已连 " + conn + "/" + derp.length + " · 未连 " + disconn + " · 未知 " + (derp.length - conn - disconn) : " · 连接 —"));
       var exit = ts.exitNode || {};
       lines.push("出口：" + (exit.enabled ? lab(exit.selector || "自动") : "未使用")
         + (exit.status && exit.status !== "disabled" ? " · " + exit.status : ""));
@@ -249,20 +254,35 @@ function finishPanel(onlineList, offlineList, unknownList, maxVisible, statusSuf
         var peers = ts.peers.filter(function(p){ return p && typeof p === "object"; });
         var online = peers.filter(function(p){ return p.online === true || p.online === 1; });
         var offline = peers.filter(function(p){ return p.online === false || p.online === 0; });
-        var direct = 0, relay = 0;
+        var direct = 0, relay = 0, peerRelay = 0;
         online.forEach(function(p){
           var st = String(p.status || "").toLowerCase();
           if (st === "direct") direct++;
           else if (st === "relay" || st === "relayed" || st === "derp") relay++;
+          else if (st === "peer-relay" || st === "peer_relay" || st === "peer relay") peerRelay++;
         });
-        lines.push("设备：在线 " + online.length + " / 离线 " + offline.length + " · 共 " + peers.length);
-        lines.push("在线路由：直连 " + direct + " / 中继 " + relay + " / 未知 " + (online.length - direct - relay));
+        lines.push("设备：在线 " + online.length + " / 离线 " + offline.length
+          + " / 未知 " + (peers.length - online.length - offline.length) + " · 共 " + peers.length);
+        lines.push("在线路由：直连 " + direct + " / 中继 " + relay
+          + (peerRelay ? " / Peer Relay " + peerRelay : "")
+          + " / 未知 " + (online.length - direct - relay - peerRelay));
         online.slice(0, 6).forEach(function(p){
           var name = String(p.name || "未命名设备").split(".")[0];
           var st = String(p.status || "").toLowerCase();
           var kind = st === "direct" ? "● 直连" : (st === "relay" || st === "relayed" || st === "derp") ? "○ 中继" : "○ 未知";
           var lat = num(p.latencyMs);
-          lines.push(kind + " · " + name + " · " + (lat !== null ? lat + " ms" : "延迟 —"));
+          var latText;
+          if (lat !== null) latText = lat + " ms";
+          else {
+            var map = ts.netcheck && ts.netcheck.regionLatencyMs;
+            var probe = (st === "relay" || st === "relayed" || st === "derp") && num(p.derpRegionID) > 0 && map
+              ? num(map[String(p.derpRegionID)]) : null;
+            latText = probe !== null ? "DERP探测 " + probe + " ms" : "延迟 —";
+          }
+          var recent = typeof p.lastActivityAgo === "string" && /\d/.test(p.lastActivityAgo) ? " · 最近活动 " + p.lastActivityAgo : "";
+          var derpInfo = (st === "relay" || st === "relayed" || st === "derp") && p.derpRegionCode
+            ? " · " + String(p.derpRegionCode).toUpperCase() : "";
+          lines.push(kind + " · " + name + derpInfo + " · " + latText + recent);
         });
         if (offline.length) lines.push("离线：" + offline.slice(0, 3).map(function(p){
           return String(p.name || "未命名设备").split(".")[0];
