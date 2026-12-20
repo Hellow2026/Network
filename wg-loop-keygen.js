@@ -67,40 +67,6 @@ function ok(content) {
   return { title: "𝓦𝓰𝓛𝓸𝓸𝓹𝓫𝓪𝓬𝓴", content: content || "😋 𝐿𝑜𝑜𝓅𝒷𝒶𝒸𝓀 𝒪𝒦", style: "good", icon: "checkmark.circle.fill", "icon-color": "#34C759" };
 }
 
-function fmtBytes(n) {
-  if (n < 1024) return n + " B";
-  if (n < 1048576) return (n / 1024).toFixed(1) + " KiB";
-  if (n < 1073741824) return (n / 1048576).toFixed(2) + " MiB";
-  return (n / 1073741824).toFixed(2) + " GiB";
-}
-function trafficLine(cb) {
-  var arg = "";
-  try { arg = String($argument || ""); } catch (e) {}
-  if (arg.indexOf("SHOW_TRAFFIC=true") < 0) { cb(""); return; }
-  var settled = false;
-  setTimeout(function () { if (!settled) { settled = true; cb(""); } }, 4000);
-  try {
-    $httpAPI("POST", "/v1/mcp", { jsonrpc: "2.0", id: 1, method: "tools/call",
-      params: { name: "get_proxy_runtime_status", arguments: { policy: "LocalLoop-A" } } },
-    function (resp) {
-      if (settled) return; settled = true;
-      var text = "";
-      try { text = JSON.stringify(resp || {}); } catch (e) {}
-      var nums = [], m, re = /"(?:rx|tx|received|sent|download|upload)[^"]*"\s*:\s*([0-9]+)/gi;
-      while ((m = re.exec(text))) nums.push(Number(m[1]));
-      if (!nums.length) { cb("\n回环流量 —（暂无数据）"); return; }
-      var total = nums.reduce(function (a, b) { return a + b; }, 0);
-      var now = Date.now(), speed = "";
-      try {
-        var prev = JSON.parse($persistentStore.read("wg_loop_traffic") || "null");
-        if (prev && total >= prev.total && now > prev.t)
-          speed = " · " + fmtBytes(Math.round((total - prev.total) * 1000 / (now - prev.t))) + "/s";
-        $persistentStore.write(JSON.stringify({ total: total, t: now }), "wg_loop_traffic");
-      } catch (e) {}
-      cb("\n回环流量 " + fmtBytes(total) + speed);
-    });
-  } catch (e) { if (!settled) { settled = true; cb(""); } }
-}
 function bad(fails) {
   return {
     title: "𝓦𝓰𝓛𝓸𝓸𝓹𝓫𝓪𝓬𝓴 · " + fails.length + " 项异常",
@@ -258,7 +224,7 @@ function run() {
       return;
     }
 
-    if (st.fails.length === 0) { trafficLine(function (line) { done4(ok("😋 𝐿𝑜𝑜𝓅𝒷𝒶𝒸𝓀 𝒪𝒦" + line)); }); return; }
+    if (st.fails.length === 0) { done4(ok()); return; }
     if (st.missingWg && !manual) {
       done4(bad(st.fails.concat(["点「刷新」自动生成并写入"])));
       return;

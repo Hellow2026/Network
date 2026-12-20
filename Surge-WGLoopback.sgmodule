@@ -2,8 +2,6 @@
 #!desc=在本机用两条 WireGuard 隧道（127.0.0.1 互连）把 10.7.0.1 回环到设备自身服务，无需 VPS、不额外开 VPN。装完打开面板点刷新：自动检查配置，缺隧道则生成密钥并写入当前配置的 [WireGuard local-loop-a] / [WireGuard local-loop-b] 段。
 #!system=ios
 #!requirement=CORE_VERSION>=25
-#!arguments=SHOW_TRAFFIC:false
-#!arguments-desc=SHOW_TRAFFIC = 是否显示回环流量与速度，默认 false 不显示，改成 true 开启。
 
 #
 # 脚本会自动处理：
@@ -21,4 +19,4 @@
 WG回环 = title="WG回环",content="点右上角刷新：检查状态，缺隧道则生成并写入",style=info,script-name=𝓦𝓰𝓛𝓸𝓸𝓹𝓫𝓪𝓬𝓴,update-interval=60
 
 [Script]
-𝓦𝓰𝓛𝓸𝓸𝓹𝓫𝓪𝓬𝓴 = type=generic,script-path=https://raw.githubusercontent.com/Hellow2026/Network/main/wg-loop-keygen.js,script-update-interval=86400,timeout=20,argument=SHOW_TRAFFIC={{{SHOW_TRAFFIC}}}
+𝓦𝓰𝓛𝓸𝓸𝓹𝓫𝓪𝓬𝓴 = type=generic,script-path=https://raw.githubusercontent.com/Hellow2026/Network/main/wg-loop-keygen.js,script-update-interval=86400,timeout=20
