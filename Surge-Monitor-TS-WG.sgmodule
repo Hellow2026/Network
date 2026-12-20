@@ -1,16 +1,16 @@
 #!name=𝒮𝓊𝓇𝑔𝑒 ℳ𝑜𝓃𝒾𝓉𝑜𝓇 · 𝒯𝒶𝒾𝓁𝓈𝒸𝒶𝓁𝑒 · 𝒲𝒢
 #!desc=内存流量实时监控 / Tailscale 参数 / WG 回环分开面板
 #!category=DevOps & Mesh Network
-#!arguments=SCRIPT_PATH:https://raw.githubusercontent.com/Hellow2026/Network/main/combined-panel.js
-#!arguments-desc=无需填 key。需开启 Surge 设置里的 HTTP API 与 MCP。
+#!arguments=TAILNET:-,API_KEY:tskey-api-xxx,MAX_VISIBLE:5,HIDE_DUP:true,SCRIPT_PATH:https://raw.githubusercontent.com/Hellow2026/Network/main/combined-panel.js
+#!arguments-desc=API_KEY: 填你的 Tailscale API access token（tskey-api- 开头），其他保持默认。需开启 Surge 设置里的 HTTP API 与 MCP。
 
 [Panel]
 MemoryTraffic = title="内存流量实时监控",content="正在读取 Surge 状态…",style=info,script-name=memory-traffic,update-interval=60
-Tailscale-Panel = title="𝒯𝒶𝒾𝓁𝓈𝒸𝒶𝓁𝑒",content="正在读取参数…",style=info,script-name=ts-params,update-interval=60
+Tailscale-Panel = title="𝒯𝒶𝒾𝓁𝓈𝒸𝒶𝓁𝑒",content="正在读取设备状态…",style=info,script-name=ts-online,update-interval=60
 WG-Loopback = title="𝓦𝓰𝓛𝓸𝓸𝓹𝓫𝓪𝓬𝓴",content="正在读取回环状态…",style=info,script-name=wg-loopback,update-interval=60
 
 [Script]
-ts-params = type=generic, timeout=30, argument=panel=ts, script-path={{{SCRIPT_PATH}}}, script-update-interval=60
+ts-online = type=generic, timeout=30, argument=tailnet={{{TAILNET}}}&apikey={{{API_KEY}}}&max_visible={{{MAX_VISIBLE}}}&hide_dup={{{HIDE_DUP}}}, script-path={{{SCRIPT_PATH}}}, script-update-interval=60
 wg-loopback = type=generic,timeout=30,argument=panel=wg,script-path={{{SCRIPT_PATH}}},script-update-interval=60
 memory-traffic = type=generic,timeout=30,argument=panel=memory,script-path={{{SCRIPT_PATH}}},script-update-interval=60
 memory-traffic-profile-reloaded = type=event,event-name=profile-reloaded,timeout=10,argument=panel=memory&invalidate-policy-cache,script-path={{{SCRIPT_PATH}}},script-update-interval=60

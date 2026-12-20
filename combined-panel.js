@@ -634,6 +634,9 @@ function __runTS(){
   function done(title, lines, color) { if (__finished) return; __finished = true; $done({ title: title, content: lines.join("\n"), icon: "network", "icon-color": color || "#007AFF" }); }
   setTimeout(function () { done("𝒯𝒶𝒾𝓁𝓈𝒸𝒶𝓁𝑒 · 异常", ["😅 请求超时", "api.tailscale.com 没响应，检查节点或规则"], "#FF3B30"); }, 20000);
 
+  if (!apiKey || apiKey === "tskey-api-xxx" || apiKey.indexOf("{{{") !== -1) {
+    done("𝒯𝒶𝒾𝓁𝓈𝒸𝒶𝓁𝑒 · 异常", ["😅 未填 API_KEY", "模块编辑参数里填 tskey-api- 开头的令牌"], "#FF3B30"); return;
+  }
   function rel(iso) {
     var t = Date.parse(iso || ""); if (!isFinite(t)) return "";
     var s = Math.max(0, (Date.now() - t) / 1000);
@@ -707,7 +710,38 @@ function __runTS(){
       });
     });
   }
-  paramsLines(function (extra) { done("𝒯𝒶𝒾𝓁𝓈𝒸𝒶𝓁𝑒 参数", extra.slice(1), "#007AFF"); });
+  var url = "https://api.tailscale.com/api/v2/tailnet/" + encodeURIComponent(tailnet) + "/devices?fields=all";
+  function request(auth, cb) {
+    $httpClient.get({ url: url, headers: { Authorization: auth, Accept: "application/json" }, timeout: 15 }, cb);
+  }
+  function handle(error, response, data, retried) {
+    var status = response ? Number(response.status || response.statusCode || 0) : 0;
+    if (!error && (status === 401 || status === 403) && !retried) {
+      var basic = ""; try { basic = btoa(apiKey + ":"); } catch (e) {}
+      if (basic) return request("Basic " + basic, function (e2, r2, d2) { handle(e2, r2, d2, true); });
+    }
+    if (error || status !== 200) {
+      var msg = ""; try { var j = JSON.parse(data || "{}"); msg = j.message || j.error || ""; } catch (e) {}
+      done("𝒯𝒶𝒾𝓁𝓈𝒸𝒶𝓁𝑒 · 异常", ["😅 获取设备失败" + (status ? "（HTTP " + status + "）" : ""), error ? String(error) : (msg || "服务器未返回设备列表"), "key 长度：" + apiKey.length + " · 前缀：" + (apiKey.indexOf("tskey-api-") === 0 ? "tskey-api- ✓" : "不对 ✗"), "tailnet：" + tailnet], "#FF3B30");
+      return;
+    }
+    var devices = []; try { devices = JSON.parse(data || "{}").devices || []; } catch (e) {}
+    var seen = {}, dup = 0, on = [], off = [];
+    devices.forEach(function (d) {
+      var name = String(d.hostname || d.name || "未命名设备").split(".")[0];
+      var key = name.replace(/-\d+$/, "").toLowerCase();
+      if (hideDup && seen[key]) { dup++; return; }
+      seen[key] = true;
+      var t = Date.parse(d.lastSeen || "");
+      var online = d.online === true || (isFinite(t) && Date.now() - t < 5 * 60 * 1000);
+      (online ? on : off).push((online ? "🟢 " : "⚪ ") + name + (online ? "" : (rel(d.lastSeen) ? " · " + rel(d.lastSeen) : "")));
+    });
+    var all = on.concat(off), lines = all.slice(0, maxVisible);
+    if (all.length > lines.length) lines.push("… " + (all.length - lines.length) + " more nodes folded");
+    var title = "𝒯𝒶𝒾𝓁𝓈𝒸𝒶𝓁𝑒 (" + fancy(on.length) + "/" + fancy(all.length) + " 在线" + (dup ? " · " + fancy(dup) + " 𝓭𝓾𝓹 𝓱𝓲𝓭𝓭𝓮𝓷" : "") + ")";
+    paramsLines(function (extra) { done(title, lines.concat(extra), on.length === 0 ? "#FF3B30" : on.length < all.length ? "#007AFF" : "#34C759"); });
+  }
+  request("Bearer " + apiKey, function (e, r, d) { handle(e, r, d, false); });
 })();
 }
 // ============================================================
