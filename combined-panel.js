@@ -942,7 +942,8 @@ function finishPanel(onlineList, offlineList, unknownList, maxVisible, statusSuf
 
   var unknownTag = unknownList.length > 0 ? " · " + unknownList.length + " unknown" : "";
 
-  var panelTitle = "𝒯𝒶𝒾𝓁𝓈𝒸𝒶𝓁𝑒 (" + onlineCount + "/" + totalCount + " 在线" + unknownTag + (statusSuffix || "") + ")";
+  function fancyNum(n){return String(n).replace(/\d/g,function(d){return "𝟎𝟏𝟐𝟑𝟒𝟓𝟔𝟕𝟖𝟗"[d];});}
+  var panelTitle = "𝒯𝒶𝒾𝓁𝓈𝒸𝒶𝓁𝑒 (" + fancyNum(onlineCount) + "/" + fancyNum(totalCount) + " 在线" + unknownTag + (statusSuffix || "") + ")";
   var emitted = false;
   function emit(extra) {
     if (emitted) return; emitted = true;
@@ -969,7 +970,7 @@ function finishPanel(onlineList, offlineList, unknownList, maxVisible, statusSuf
   mcp("get_profile", { variant: "effective" }, function (profile) {
     var text = typeof profile === "string" ? profile : (profile && profile.profile) || "";
     var m = text.match(/^([^=\n]+?)\s*=\s*tailscale\s*(?:[,;#]|$)/im);
-    if (!m) return emit([]);
+    if (!m) return emit(["","【Tailscale 参数】未找到 Tailscale 策略"]);
     mcp("get_proxy_runtime_status", { policy: m[1].trim() }, function (runtime) {
       var ts = runtime && runtime.tailscale;
       if (!ts) return emit(["【Tailscale 参数】状态暂不可用"]);
@@ -1036,7 +1037,7 @@ function finishPanel(onlineList, offlineList, unknownList, maxVisible, statusSuf
       emit(lines);
     });
   });
-  setTimeout(function () { emit([]); }, 6000);
+  setTimeout(function () { emit(["","【Tailscale 参数】读取超时"]); }, 12000);
 }
 
 safeRun(function main() {
@@ -1080,7 +1081,7 @@ safeRun(function main() {
         Authorization: "Bearer " + apiKey,
         Accept: "application/json"
       },
-      timeout: 6
+      timeout: 15
     },
     function (error, response, data) {
       safeRun(function () {
@@ -1280,7 +1281,7 @@ safeRun(function main() {
         }
 
         if (!cleanDup || duplicateCandidates.length === 0) {
-          var suffix = hiddenDupCount > 0 ? " · " + hiddenDupCount + " dup hidden" : "";
+          var suffix = hiddenDupCount > 0 ? " · " + hiddenDupCount + " 𝓭𝓾𝓹 𝓱𝓲𝓭𝓭𝓮𝓷" : "";
           finishPanel(onlineList, offlineList, unknownList, maxVisible, suffix, "");
           return;
         }
@@ -1310,7 +1311,7 @@ safeRun(function main() {
                 headers: {
                   Authorization: "Bearer " + apiKey
                 },
-                timeout: 6
+                timeout: 15
               },
               function (delErr, delResp) {
                 safeRun(function () {
