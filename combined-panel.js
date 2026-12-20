@@ -1,4 +1,4 @@
-// Combined panel script: memory / record / tailscale+wg
+// Combined: memory / record / tailscale+wg
 var __arg = typeof $argument !== "undefined" ? String($argument) : "";
 if (__arg.indexOf("panel=memory") !== -1) {
 // 功能参考：mickeu 的 Memory Traffic 面板。v2.2.0；Surge 内置 MCP 只读。
@@ -920,7 +920,7 @@ function finishPanel(onlineList, offlineList, unknownList, maxVisible, statusSuf
 
   var unknownTag = unknownList.length > 0 ? " · " + unknownList.length + " unknown" : "";
 
-  var panelTitle = "𝒯𝒶𝒾𝓁𝓈𝒸𝒶𝓁𝑒 (" + onlineCount + "/" + totalCount + " 在线" + unknownTag + (statusSuffix || "") + ")";
+  var panelTitle = "𝒯𝒶𝒾𝓁𝓈𝒸𝒶𝓁𝑒 · 𝓦𝓰𝓛𝓸𝓸𝓹𝓫𝓪𝓬𝓴 (" + onlineCount + "/" + totalCount + " 在线" + unknownTag + (statusSuffix || "") + ")";
   var emitted = false;
   function emit(extra) {
     if (emitted) return; emitted = true;
@@ -1530,19 +1530,8 @@ function run() {
     if (!profile) { done4(bad(["读取配置失败"])); return; }
     var st = checkProfile(profile);
 
-    // ---- 连点三次刷新 → 重新生成密钥 ----
-    var regen = false;
-    if (manual && !st.missingWg) {
-      try {
-        var taps = JSON.parse($persistentStore.read("wg_loop_taps") || "[]");
-        taps = taps.filter(function (t) { return Date.now() - t < 20000; });
-        taps.push(Date.now());
-        if (taps.length >= 3) { regen = true; taps = []; }
-        $persistentStore.write(JSON.stringify(taps), "wg_loop_taps");
-      } catch (e) {}
-    }
     // ---- 自动修复：缺 WireGuard 段 → 生成并写入 ----
-    if ((st.missingWg || regen) && manual) {
+    if (st.missingWg && manual) {
       var ka = gen(), kb = gen();
       var pubA = pubOf(ka), pubB = pubOf(kb);
       if (dh(ka, pubB) !== dh(kb, pubA)) { done4(bad(["密钥自检失败"])); return; }
