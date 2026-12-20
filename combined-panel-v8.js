@@ -732,8 +732,8 @@ function __fetchTraffic(cb){
      try{ var rpc=typeof reply==="string"?JSON.parse(reply):reply; var res=rpc&&rpc.result; val=res&&res.structuredContent;
        if(val==null&&res&&res.content){ var tx=res.content.filter(function(c){return c&&c.type==="text";}).map(function(c){return c.text;}).join("\n"); if(tx){try{val=JSON.parse(tx);}catch(_){val=tx;}} }
      }catch(_){}
-     var n=__findTraffic(val,0);
-     cb(n==null?"回环流量：暂无数据 "+JSON.stringify(val).slice(0,300):"回环流量："+__fmtBytes(n));
+     var tr=val&&val.traffic; var n=tr?((tr.in||0)+(tr.out||0)):__findTraffic(val,0); var extra=tr?" ↓"+__fmtBytes(tr.in||0)+" ↑"+__fmtBytes(tr.out||0):"";
+     cb(n==null?"回环流量：暂无数据":"回环流量："+__fmtBytes(n)+extra);
    });
   }catch(_){ cb("回环流量：暂无数据"); }
 }
