@@ -197,20 +197,46 @@ function finishPanel(onlineList, offlineList, unknownList, maxVisible, statusSuf
 
   var unknownTag = unknownList.length > 0 ? " · " + unknownList.length + " unknown" : "";
 
-  $done({
-    title:
-      "Tailscale Mesh (" +
-      onlineCount +
-      "/" +
-      totalCount +
-      " Online" +
-      unknownTag +
-      (statusSuffix || "") +
-      ")",
-    content: visibleLines.join("\n"),
-    icon: "network",
-    "icon-color": iconColor
+  var panelTitle = "Tailscale (" + onlineCount + "/" + totalCount + " 在线" + unknownTag + (statusSuffix || "") + ")";
+  var emitted = false;
+  function emit(extra) {
+    if (emitted) return; emitted = true;
+    $done({ title: panelTitle, content: visibleLines.concat(extra || []).join("\n"), icon: "network", "icon-color": iconColor });
+  }
+  function mcp(tool, args, cb) {
+    try {
+      $httpAPI("POST", "/v1/mcp", { jsonrpc: "2.0", id: tool, method: "tools/call",
+        params: { name: tool, arguments: args } }, function (reply) {
+        var val = null;
+        try {
+          var rpc = typeof reply === "string" ? JSON.parse(reply) : reply;
+          var res = rpc && rpc.result;
+          val = res && res.structuredContent;
+          if (val == null && res && res.content) {
+            var t = res.content.filter(function(c){return c && c.type==="text";}).map(function(c){return c.text;}).join("\n");
+            if (t) { try { val = JSON.parse(t); } catch (_) { val = t; } }
+          }
+        } catch (_) {}
+        cb(val);
+      });
+    } catch (_) { cb(null); }
+  }
+  mcp("get_profile", { variant: "effective" }, function (profile) {
+    var text = typeof profile === "string" ? profile : (profile && profile.profile) || "";
+    var m = text.match(/^([^=\n]+?)\s*=\s*tailscale\s*(?:[,;#]|$)/im);
+    if (!m) return emit([]);
+    mcp("get_proxy_runtime_status", { policy: m[1].trim() }, function (runtime) {
+      var ts = runtime && runtime.tailscale;
+      if (!ts) return emit([]);
+      var lines = [];
+      lines.push("状态 " + (ts.state || "—") + " · DERP " + String(ts.homeDERPRegionCode || "—").toUpperCase()
+        + " · TCP " + (ts.activeTCPConnections != null ? ts.activeTCPConnections : "—")
+        + "/UDP " + (ts.activeUDPConnections != null ? ts.activeUDPConnections : "—"));
+      if (ts.selfIPv4) lines.push("本机 " + ts.selfIPv4 + " · 出口 " + ((ts.exitNode && ts.exitNode.enabled) ? (ts.exitNode.selector || "自动") : "未使用"));
+      emit(lines);
+    });
   });
+  setTimeout(function () { emit([]); }, 6000);
 }
 
 safeRun(function main() {
