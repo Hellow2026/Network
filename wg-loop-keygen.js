@@ -88,7 +88,7 @@ function trafficLine(cb) {
       try { text = JSON.stringify(resp || {}); } catch (e) {}
       var nums = [], m, re = /"(?:rx|tx|received|sent|download|upload)[^"]*"\s*:\s*([0-9]+)/gi;
       while ((m = re.exec(text))) nums.push(Number(m[1]));
-      if (!nums.length) { cb(""); return; }
+      if (!nums.length) { cb("\n回环流量 —（暂无数据）"); return; }
       var total = nums.reduce(function (a, b) { return a + b; }, 0);
       var now = Date.now(), speed = "";
       try {
