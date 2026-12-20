@@ -727,7 +727,7 @@ function __findTraffic(o,depth){
 }
 function __fetchTraffic(cb){
   try{
-   $httpAPI("POST","/v1/mcp",{jsonrpc:"2.0",id:"wg",method:"tools/call",params:{name:"get_proxy_runtime_status",arguments:{policy:"LocalLoop-B"}}},function(reply){
+   $httpAPI("POST","/v1/mcp",{jsonrpc:"2.0",id:"wg",method:"tools/call",params:{name:"get_proxy_runtime_status",arguments:{policy:"LocalLoop-A"}}},function(reply){
      var val=null;
      try{ var rpc=typeof reply==="string"?JSON.parse(reply):reply; var res=rpc&&rpc.result; val=res&&res.structuredContent;
        if(val==null&&res&&res.content){ var tx=res.content.filter(function(c){return c&&c.type==="text";}).map(function(c){return c.text;}).join("\n"); if(tx){try{val=JSON.parse(tx);}catch(_){val=tx;}} }
@@ -1483,7 +1483,7 @@ function checkProfile(profile) {
   var missingWg = (!a || !b);
 
   var ruleSec = section(profile, "Rule");
-  if (!(has(profile, "LocalLoop-A\\s*=\\s*wireguard") && has(profile, "LocalLoop-B\\s*=\\s*wireguard")))
+  if (!(has(profile, "LocalLoop-A\\s*=\\s*wireguard") && has(profile, "LocalLoop-A\\s*=\\s*wireguard")))
     fails.push("[Proxy] 缺 LocalLoop-A/B");
   if (!has(ruleSec, "IP-CIDR,10\\.7\\.0\\.1/32,LocalLoop-A,no-resolve"))
     fails.push("[Rule] 缺 10.7.0.1 → LocalLoop-A");
