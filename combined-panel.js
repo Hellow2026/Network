@@ -1,5 +1,4 @@
 // Combined panel script (one file, two panels by argument):
-// panel=memory -> 内存流量实时监控（含运行监控合并）；record -> 记录启动/重载；otherwise -> Tailscale 在线+参数.
 var __arg = typeof $argument !== "undefined" ? String($argument) : "";
 if (__arg.indexOf("panel=memory") !== -1) {
 // 功能参考：mickeu 的 Memory Traffic 面板。v2.2.0；Surge 内置 MCP 只读。
@@ -360,6 +359,7 @@ if (__arg.indexOf("panel=memory") !== -1) {
             if (rtState.pending && changed && startSec >= rtState.pending - 2) { rtState.lastRestart = nowSec; delete rtState.pending; }
             rtState.peak = Math.max(Number(rtState.peak) || memory, memory);
             rtState.low = Math.min(Number(rtState.low) || memory, memory);
+            rtState.deltaPrev = typeof rtState.previous === 'number' ? rtState.previous : null;
             rtState.previous = memory;
             rtState.samples = Array.isArray(rtState.samples) ? rtState.samples : [];
             rtState.samples.push(memory); rtState.samples = rtState.samples.slice(-20);
@@ -379,6 +379,10 @@ if (__arg.indexOf("panel=memory") !== -1) {
             '当前内存占比：' + size(memory),
             '参考条：' + bar + '（50 MiB 仅参考刻度，非上限）');
         if (rtState.peak) lines.push('观测峰值：' + size(rtState.peak) + ' · 最低 ' + size(rtState.low));
+        if (typeof rtState.deltaPrev === 'number' && memory !== null) {
+            var dMiB = Number(((memory - rtState.deltaPrev) / 1048576).toFixed(1));
+            lines.push('较上次：' + (dMiB >= 0 ? '+' : '') + dMiB.toFixed(1) + ' MiB');
+        }
         if (perf['active-requests'] != null) lines.push('活动连接：' + perf['active-requests'] + ' · DNS 缓存 ' + (perf['dns-cache-entries'] != null ? perf['dns-cache-entries'] : '—'));
         if (rtState.samples && rtState.samples.length >= 2) {
             var mn = Math.min.apply(null, rtState.samples), mx = Math.max.apply(null, rtState.samples);
