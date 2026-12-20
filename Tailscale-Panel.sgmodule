@@ -5,8 +5,8 @@
 #!arguments-desc=API_KEY: 填你的 Tailscale API access token（tskey-api- 开头），其他保持默认。需开启 Surge 设置里的 HTTP API 与 MCP。
 
 [Panel]
-Tailscale-Mesh = script-name=Tailscale-Mesh, update-interval=60
 MemoryTraffic = title="内存流量实时监控",content="正在读取 Surge 状态…",style=info,script-name=memory-traffic,update-interval=60
+Tailscale-Mesh = script-name=Tailscale-Mesh, update-interval=60
 
 [Script]
 Tailscale-Mesh = type=generic, timeout=20, argument=tailnet={{{TAILNET}}}&apikey={{{API_KEY}}}&max_visible={{{MAX_VISIBLE}}}&hide_dup={{{HIDE_DUP}}}&clean_dup={{{CLEAN_DUP}}}&dry_run={{{DRY_RUN}}}&min_offline_hours={{{MIN_OFFLINE_HOURS}}}, script-path={{{SCRIPT_PATH}}}, script-update-interval=3600
