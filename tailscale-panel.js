@@ -197,7 +197,8 @@ function finishPanel(onlineList, offlineList, unknownList, maxVisible, statusSuf
 
   var unknownTag = unknownList.length > 0 ? " · " + unknownList.length + " unknown" : "";
 
-  var panelTitle = "𝒯𝒶𝒾𝓁𝓈𝒸𝒶𝓁𝑒 (" + onlineCount + "/" + totalCount + " 在线" + unknownTag + (statusSuffix || "") + ")";
+  function fancyNum(n){return String(n).replace(/\d/g,function(d){return "𝟎𝟏𝟐𝟑𝟒𝟓𝟔𝟕𝟖𝟗"[d];});}
+  var panelTitle = "𝒯𝒶𝒾𝓁𝓈𝒸𝒶𝓁𝑒 (" + fancyNum(onlineCount) + "/" + fancyNum(totalCount) + " 在线" + unknownTag + (statusSuffix || "") + ")";
   var emitted = false;
   function emit(extra) {
     if (emitted) return; emitted = true;
@@ -535,7 +536,7 @@ safeRun(function main() {
         }
 
         if (!cleanDup || duplicateCandidates.length === 0) {
-          var suffix = hiddenDupCount > 0 ? " · " + hiddenDupCount + " dup hidden" : "";
+          var suffix = hiddenDupCount > 0 ? " · " + hiddenDupCount + " 𝓭𝓾𝓹 𝓱𝓲𝓭𝓭𝓮𝓷" : "";
           finishPanel(onlineList, offlineList, unknownList, maxVisible, suffix, "");
           return;
         }
