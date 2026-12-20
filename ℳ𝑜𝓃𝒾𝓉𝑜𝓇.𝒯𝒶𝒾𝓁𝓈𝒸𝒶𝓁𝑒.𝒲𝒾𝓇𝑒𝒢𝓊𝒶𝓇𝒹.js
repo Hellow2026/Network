@@ -675,7 +675,7 @@ function __runTS(){
         var ts = runtime && runtime.tailscale;
         if (!ts) return once(["", "𝒯𝒶𝒾𝓁𝓈𝒸𝒶𝓁𝑒 参数状态暂不可用"]);
         function lab(v) { return v == null || v === "" ? "—" : String(v); }
-        var lines = ["", "【𝒯𝒶𝒾𝓁𝓈𝒸𝒶𝓁𝑒 参数】"];
+        var lines = ["", "【𝒯𝒶𝒾𝓁𝓈𝒸𝒶𝓁𝑒 𝒫𝒶𝓇𝒶𝓂𝓈】"];
         lines.push("状态：" + lab(ts.state) + (ts.controlStage ? " · " + ts.controlStage : ""));
         lines.push("策略：" + policy);
         lines.push("IPv4：" + lab(ts.selfIPv4));
