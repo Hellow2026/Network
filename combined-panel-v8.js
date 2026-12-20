@@ -733,7 +733,7 @@ function __fetchTraffic(cb){
        if(val==null&&res&&res.content){ var tx=res.content.filter(function(c){return c&&c.type==="text";}).map(function(c){return c.text;}).join("\n"); if(tx){try{val=JSON.parse(tx);}catch(_){val=tx;}} }
      }catch(_){}
      var n=__findTraffic(val,0);
-     cb(n==null?"回环流量：暂无数据":"回环流量："+__fmtBytes(n));
+     cb(n==null?"回环流量：暂无数据 "+JSON.stringify(val).slice(0,300):"回环流量："+__fmtBytes(n));
    });
   }catch(_){ cb("回环流量：暂无数据"); }
 }
