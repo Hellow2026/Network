@@ -6,7 +6,7 @@
 
 [Panel]
 MemoryTraffic = title="内存流量实时监控",content="正在读取 Surge 状态…",style=info,script-name=memory-traffic,update-interval=60
-Tailscale-Panel = script-name=Tailscale-Panel, update-interval=60
+Tailscale-Panel = title="𝒯𝒶𝒾𝓁𝓈𝒸𝒶𝓁𝑒",content="正在读取设备状态…",style=info,script-name=Tailscale-Panel,update-interval=60
 WG-Loopback = title="𝓦𝓰𝓛𝓸𝓸𝓹𝓫𝓪𝓬𝓴",content="正在读取回环状态…",style=info,script-name=wg-loopback,update-interval=60
 
 [Script]
