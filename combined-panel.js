@@ -741,8 +741,14 @@ function __fetchTraffic(cb){
 var __wgLine=""; var __wgIps=null; var __origDone=$done;
 function __wgCb(out){
  __fetchTraffic(function(tline){
-  __wgLine="\n\n【WG回环信息】\n"+(out&&out.content?out.content:"")+"\n"+tline;
-  $done=function(panel){ if(panel&&panel.content) panel.content+=__wgLine; __origDone(panel); };
+  var __now=new Date(); var __pad=function(n){return (n<10?"0":"")+n;};
+  var __time="更新时间："+__pad(__now.getHours())+":"+__pad(__now.getMinutes())+":"+__pad(__now.getSeconds());
+  if(__arg.indexOf("panel=wg")!==-1){
+    __origDone({title:(out&&out.title)||"𝓦𝓰𝓛𝓸𝓸𝓹𝓫𝓪𝓬𝓴",content:((out&&out.content)||"")+"\n"+tline+"\n"+__time,style:(out&&out.style)||"good",icon:(out&&out.icon)||"checkmark.circle.fill","icon-color":(out&&out["icon-color"])||"#34C759"});
+    return;
+  }
+  __wgLine="";
+  $done=function(panel){ __origDone(panel); };
 // ============================================================
 // Surge Panel Script: Tailscale Mesh Topology Monitor & Ghost Node Cleaner
 // Version: 1.3.0 (Community Edition)
@@ -1596,6 +1602,6 @@ function run() {
   });
 }
 
-try { run(); } catch (e) { __wgCb({ title: "𝓦𝓰𝓛𝓸𝓸𝓹𝓫𝓪𝓬𝓴 · 异常", content: "😅 读取配置失败", style: "error" }); }
+if(__arg.indexOf("panel=wg")!==-1){ try { run(); } catch (e) { __wgCb({ title: "𝓦𝓰𝓛𝓸𝓸𝓹𝓫𝓪𝓬𝓴 · 异常", content: "😅 读取配置失败", style: "error" }); } } else { __wgCb(null); }
 
 }
