@@ -197,7 +197,7 @@ function finishPanel(onlineList, offlineList, unknownList, maxVisible, statusSuf
 
   var unknownTag = unknownList.length > 0 ? " · " + unknownList.length + " unknown" : "";
 
-  var panelTitle = "𝒯𝒶𝒾𝓁𝓈𝒸𝒶𝓁𝑒 · 𝓦𝓰𝓛𝓸𝓸𝓹𝓫𝓪𝓬𝓴 (" + onlineCount + "/" + totalCount + " 在线" + unknownTag + (statusSuffix || "") + ")";
+  var panelTitle = "𝒯𝒶𝒾𝓁𝓈𝒸𝒶𝓁𝑒 (" + onlineCount + "/" + totalCount + " 在线" + unknownTag + (statusSuffix || "") + ")";
   var emitted = false;
   function emit(extra) {
     if (emitted) return; emitted = true;

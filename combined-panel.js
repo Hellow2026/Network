@@ -716,7 +716,7 @@ if (mode === "record") {
 var __wgLine = "";
 var __origDone = $done;
 function __wgCb(out) {
-  __wgLine = "\n𝓦𝓰𝓛𝓸𝓸𝓹𝓫𝓪𝓬𝓴\n" + (out && out.content ? out.content : "");
+  __wgLine = "\n\n𝓦𝓰𝓛𝓸𝓸𝓹𝓫𝓪𝓬𝓴\n" + (out && out.content ? out.content : "");
   $done = function (panel) {
     if (panel && panel.content) panel.content += __wgLine;
     __origDone(panel);
@@ -920,7 +920,7 @@ function finishPanel(onlineList, offlineList, unknownList, maxVisible, statusSuf
 
   var unknownTag = unknownList.length > 0 ? " · " + unknownList.length + " unknown" : "";
 
-  var panelTitle = "𝒯𝒶𝒾𝓁𝓈𝒸𝒶𝓁𝑒 · 𝓦𝓰𝓛𝓸𝓸𝓹𝓫𝓪𝓬𝓴 (" + onlineCount + "/" + totalCount + " 在线" + unknownTag + (statusSuffix || "") + ")";
+  var panelTitle = "𝒯𝒶𝒾𝓁𝓈𝒸𝒶𝓁𝑒 (" + onlineCount + "/" + totalCount + " 在线" + unknownTag + (statusSuffix || "") + ")";
   var emitted = false;
   function emit(extra) {
     if (emitted) return; emitted = true;
