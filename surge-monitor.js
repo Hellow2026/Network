@@ -740,6 +740,7 @@ function __fetchTraffic(cb){
 
 var __wgLine=""; var __wgIps=null; var __origDone=$done;
 function __wgCb(out){
+ if(__arg.indexOf("panel=wg")===-1){ $done=function(panel){ __origDone(panel); }; __runTS(); return; }
  __fetchTraffic(function(tline){
   var __now=new Date(); var __pad=function(n){return (n<10?"0":"")+n;};
   var __time="更新时间："+__pad(__now.getHours())+":"+__pad(__now.getMinutes())+":"+__pad(__now.getSeconds());
@@ -748,7 +749,9 @@ function __wgCb(out){
     return;
   }
   __wgLine="";
-  $done=function(panel){ __origDone(panel); };
+ });
+}
+function __runTS(){
 // Tailscale 面板（自研）：设备在线走 API，参数走 Surge MCP
 (function () {
   var raw = typeof $argument !== "undefined" ? String($argument) : "";
@@ -759,7 +762,9 @@ function __wgCb(out){
   var maxVisible = Math.max(1, Math.min(20, parseInt(args.max_visible, 10) || 5));
   var hideDup = args.hide_dup !== "false";
   function fancy(n) { return String(n).replace(/\d/g, function (d) { return "𝟎𝟏𝟐𝟑𝟒𝟓𝟔𝟕𝟖𝟗"[d]; }); }
-  function done(title, lines, color) { $done({ title: title, content: lines.join("\n"), icon: "network", "icon-color": color || "#007AFF" }); }
+  var __finished = false;
+  function done(title, lines, color) { if (__finished) return; __finished = true; $done({ title: title, content: lines.join("\n"), icon: "network", "icon-color": color || "#007AFF" }); }
+  setTimeout(function () { done("𝔗𝔞𝔦𝔩𝔰𝔠𝔞𝔩𝔢 · 异常", ["😅 请求超时", "api.tailscale.com 没响应，检查节点或规则"], "#FF3B30"); }, 20000);
   if (!apiKey || apiKey === "tskey-api-xxx" || apiKey.indexOf("{{{") !== -1) {
     done("𝒯𝒶𝒾𝓁𝓈𝒸𝒶𝓁𝑒 · 异常", ["😅 未填 API_KEY", "模块编辑参数里填 tskey-api- 开头的令牌"], "#FF3B30"); return;
   }
@@ -869,8 +874,6 @@ function __wgCb(out){
   }
   request("Bearer " + apiKey, function (e, r, d) { handle(e, r, d, false); });
 })();
-
- });
 }
 // ============================================================
 // 𝓦𝓰𝓛𝓸𝓸𝓹𝓫𝓪𝓬𝓴 · 检查 + 生成密钥（合并版）
