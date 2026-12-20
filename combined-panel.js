@@ -1,6 +1,7 @@
-// Combined panel script: Tailscale online status + memory/traffic (original two panels, one script).
-// argument contains panel=memory -> memory panel; otherwise Tailscale panel.
-if (typeof $argument !== "undefined" && String($argument).indexOf("panel=memory") !== -1) {
+// Combined panel script (one file, three panels by argument):
+// panel=memory -> 内存流量实时监控; panel=runtime / record -> Surge 运行监控; otherwise -> Tailscale 在线+参数.
+var __arg = typeof $argument !== "undefined" ? String($argument) : "";
+if (__arg.indexOf("panel=memory") !== -1) {
 // 功能参考：mickeu 的 Memory Traffic 面板。v2.2.0；Surge 内置 MCP 只读。
 // 进入面板时检查刷新（间隔10秒）；7 秒截止；不保存流量历史或配置原文。
 (function () {
@@ -19,10 +20,10 @@ if (typeof $argument !== "undefined" && String($argument).indexOf("panel=memory"
         return;
     }
 
-    var title = '内存流量Tailscale实时监控';
+    var title = '内存流量实时监控';
     var iosReference = 50 * 1024 * 1024;
     var panels = {}, errors = {}, tunnelPhase = '策略识别';
-    var pending = 4, closed = false, requestId = 0;
+    var pending = 3, closed = false, requestId = 0;
     var deadline = setTimeout(render, 7000);
 
     function isObject(value) {
@@ -367,9 +368,6 @@ if (typeof $argument !== "undefined" && String($argument).indexOf("panel=memory"
         if (!hasStats && errors.performance === '无响应' && errors.traffic === '无响应') {
             lines.push('请检查 Surge MCP 是否已开启');
         }
-        var tunnelIssue = Object.prototype.hasOwnProperty.call(panels, 'tunnel')
-            ? errors.tunnel : tunnelPhase + '超时';
-        lines = lines.concat('', '【Tailscale】', tunnelLines(tunnelIssue ? { note: tunnelIssue } : panels.tunnel));
         var version = label(status.version), build = label(status.build), system = label(status.system);
         var statusIssue = issue('status', !version);
         lines.push('', '【版本/更新时间】');
@@ -377,7 +375,7 @@ if (typeof $argument !== "undefined" && String($argument).indexOf("panel=memory"
         if (statusIssue) lines.push('版本：' + statusIssue);
         lines.push('面板 ' + panelVersion + ' · 更新 ' + timestamp(now) + '（本机时间）');
         lines.push('进入面板时检查刷新（间隔10秒） · 读取截止 7 秒');
-        var partial = performanceIssue || trafficIssue || statusIssue || tunnelIssue;
+        var partial = performanceIssue || trafficIssue || statusIssue;
         $done({ title: title, content: lines.join('\n'),
             icon: partial || !hasStats ? 'exclamationmark.triangle.fill' : 'speedometer',
             'icon-color': !hasStats ? '#FF3B30' : partial ? '#FF9500' : '#4A90E2' });
@@ -390,8 +388,278 @@ if (typeof $argument !== "undefined" && String($argument).indexOf("panel=memory"
         setPanel('traffic', data, error);
     });
     call('get_status', {}, true, function (data, error) { setPanel('status', data, error); });
-    loadTunnel();
 })();
+
+} else if (__arg.indexOf("panel=runtime") !== -1 || __arg.indexOf("record") !== -1) {
+// Surge 运行监控 V1.2 — 单卡运行时长、内存与手动重启
+if ((typeof $argument !== 'undefined' && String($argument).indexOf('record') !== -1) || (typeof $event !== 'undefined' && $event && ($event.name === 'engine-started' || $event.name === 'profile-reloaded'))) {
+// Surge 运行时长 v1.0
+// 记录：type=event(engine-started / profile-reloaded) → 写启动/重载时间戳
+// 展示：type=generic（面板） → 用启动时间戳计算已运行时长
+
+var K_START   = "surge_uptime_start";
+var K_APPROX  = "surge_uptime_approx";
+var K_VERSION = "surge_uptime_version";
+var K_RCOUNT  = "surge_uptime_reload_count";
+var K_RLAST   = "surge_uptime_reload_last";
+
+function str(v) { return (v === null || typeof v === "undefined") ? "" : String(v); }
+function read(k) { try { return $persistentStore.read(k); } catch (e) { return null; } }
+function write(v, k) { try { $persistentStore.write(v, k); } catch (e) {} }
+
+function fmt(sec) {
+  sec = Math.max(0, Math.floor(sec));
+  var d = Math.floor(sec / 86400);
+  var h = Math.floor((sec % 86400) / 3600);
+  var m = Math.floor((sec % 3600) / 60);
+  var s = sec % 60;
+  if (d > 0) return d + " 天 " + h + " 小时 " + m + " 分";
+  if (h > 0) return h + " 小时 " + m + " 分";
+  if (m > 0) return m + " 分 " + s + " 秒";
+  return s + " 秒";
+}
+
+function pad(n) { return (n < 10 ? "0" : "") + n; }
+
+function ts(t) {
+  var d = new Date(t * 1000);
+  return pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + " " +
+         pad(d.getHours()) + ":" + pad(d.getMinutes());
+}
+
+function short(sec) {
+  sec = Math.max(0, Math.floor(sec));
+  if (sec < 60) return "刚刚";
+  if (sec < 3600) return Math.floor(sec / 60) + " 分钟前";
+  if (sec < 86400) return Math.floor(sec / 3600) + " 小时前";
+  return Math.floor(sec / 86400) + " 天前";
+}
+
+function engineVersion() {
+  try {
+    return str($environment["surge-version"]) + " (" + str($environment["surge-build"]) + ")";
+  } catch (e) { return ""; }
+}
+
+// 当前运行模式
+function pickMode() {
+  var a = str(typeof $argument !== "undefined" ? $argument : "").trim();
+  if (a.indexOf("record") !== -1) return "record"; if (a.indexOf("panel=runtime") !== -1) return "panel";
+  if (typeof $event !== "undefined" && $event && $event.name) return "record";
+  if (typeof $input !== "undefined" && $input) return "panel";
+  return "panel";
+}
+
+// ---- 记录分支：引擎启动 / 配置重载 ----
+function doRecord() {
+  var now = Math.floor(Date.now() / 1000);
+  var name = (typeof $event !== "undefined" && $event && $event.name) ? String($event.name) : "";
+
+  if (name === "profile-reloaded") {
+    var c = parseInt(str(read(K_RCOUNT)) || "0", 10);
+    if (isNaN(c)) c = 0;
+    write(String(c + 1), K_RCOUNT);
+    write(String(now), K_RLAST);
+  } else {
+    // engine-started（或手动触发，同样按"新起点"处理）
+    write(String(now), K_START);
+    write("0", K_APPROX);
+    write(engineVersion(), K_VERSION);
+    write("0", K_RCOUNT);
+    write(null, K_RLAST);
+  }
+  return now;
+}
+
+// ---- 面板分支 ----
+function doPanel() {
+  var now = Math.floor(Date.now() / 1000);
+  var start = parseInt(str(read(K_START)) || "0", 10);
+  if (isNaN(start)) start = 0;
+  var approx = str(read(K_APPROX)) === "1";
+  var ver = str(read(K_VERSION));
+  var rc = parseInt(str(read(K_RCOUNT)) || "0", 10);
+  if (isNaN(rc)) rc = 0;
+  var rlast = parseInt(str(read(K_RLAST)) || "0", 10);
+  if (isNaN(rlast)) rlast = 0;
+
+  var lines = [];
+
+  if (!start || start <= 0) {
+    // 首次安装：先把当前时刻记为起点，并标注为近似
+    start = now;
+    approx = true;
+    write(String(now), K_START);
+    write("1", K_APPROX);
+  }
+
+  if (start > now) start = now; // 系统时间回拨
+  var up = now - start;
+
+  lines.push("已运行 " + fmt(up));
+  lines.push("启动于 " + ts(start) + (approx ? "（首次运行，起点为近似值）" : ""));
+
+  if (rc > 0 || rlast > 0) {
+    lines.push("");
+    lines.push("配置重载 " + rc + " 次");
+    if (rlast > 0) lines.push("最近重载 " + ts(rlast) + "（" + short(now - rlast) + "）");
+  }
+
+  var v = ver || engineVersion();
+  if (v) {
+    lines.push("");
+    lines.push("Surge " + v);
+  }
+
+  lines.push("");
+  lines.push("上次刷新 " + ts(now) + " · 每分钟自动更新");
+
+  return {
+    title: "Surge 运行时长",
+    content: lines.join("\n"),
+    style: "info"
+  };
+}
+
+var mode = pickMode();
+if (mode === "record") {
+  doRecord();
+  $done();
+} else {
+  $done(doPanel());
+}
+
+} else {
+// Surge 内存监控与重启 V1.0
+// Requires HTTP API MCP enabled (Surge iOS 6+).
+// Auto/cron/editor/API runs only monitor. Two genuine panel button presses
+// within 20 seconds restart the engine and drop existing connections.
+(function () {
+  'use strict';
+  var KEY = 'surge_memory_monitor_v1';
+  var now = Date.now() / 1000;
+  var button = typeof $trigger !== 'undefined' && $trigger === 'button';
+  var state = {};
+  try { state = JSON.parse($persistentStore.read(KEY) || '{}'); } catch (_) {}
+  function save() { return $persistentStore.write(JSON.stringify(state), KEY); }
+  function mib(n) { return (n / 1048576).toFixed(1) + ' MiB'; }
+  function clock(t) {
+    var d = new Date(t * 1000);
+    return [d.getHours(),d.getMinutes(),d.getSeconds()].map(function(n){return ('0'+n).slice(-2);}).join(':');
+  }
+  function duration(sec) {
+    sec = Math.max(0, Math.floor(sec));
+    var d = Math.floor(sec / 86400);
+    var h = Math.floor((sec % 86400) / 3600);
+    var m = Math.floor((sec % 3600) / 60);
+    var s = sec % 60;
+    if (d > 0) return d + ' 天 ' + h + ' 小时 ' + m + ' 分';
+    if (h > 0) return h + ' 小时 ' + m + ' 分';
+    if (m > 0) return m + ' 分 ' + s + ' 秒';
+    return s + ' 秒';
+  }
+  function stamp(t) {
+    var d = new Date(t * 1000);
+    function p(n) { return ('0' + n).slice(-2); }
+    return p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+  function store(k) {
+    try { return $persistentStore.read(k); } catch (_) { return null; }
+  }
+  function finish(text, bad) {
+    $done({title:'Surge 运行监控',content:text,style:bad?'error':'info'});
+  }
+  function rpc(name, args, callback) {
+    try {
+      $httpAPI('POST','/v1/mcp',{
+        jsonrpc:'2.0',id:1,method:'tools/call',params:{name:name,arguments:args}
+      },function(r){
+        if (!r || r.error || !r.result || r.result.isError) {
+          callback(new Error('MCP 接口不可用或调用失败')); return;
+        }
+        var items = r.result.content || [];
+        var text = items.filter(function(x){return x.type==='text';}).map(function(x){return x.text;}).join('\n');
+        callback(null,text);
+      });
+    } catch(e) { callback(e); }
+  }
+  rpc('dump_runtime_data',{type:'performance'},function(err,text){
+    if (err) {
+      finish('内存读取失败：'+err.message+'\n需 Surge iOS 6+ 并启用 http-api-mcp。\n本次未执行重启。',true); return;
+    }
+    var p;
+    try { p=JSON.parse(text); } catch (_) { finish('性能数据解析失败，本次未执行重启。',true); return; }
+    var bytes=Number(p['memory-bytes']), up=Number(p.uptime);
+    if (!isFinite(bytes)||bytes<=0||!isFinite(up)||up<0) {finish('性能数据缺少有效内存或运行时间，本次未执行重启。',true);return;}
+    var start=now-up;
+    var changed=typeof state.start!=='number'||Math.abs(start-state.start)>5;
+    if (changed) {
+      var pending=state.pending;
+      state={start:start,peak:bytes,low:bytes,samples:[],pending:pending};
+    }
+    if (state.pending && start>=state.pending-2 && changed) {
+      state.lastRestart=now; delete state.pending;
+    }
+    var previous=state.previous;
+    state.peak=Math.max(Number(state.peak)||bytes,bytes);
+    state.low=Math.min(Number(state.low)||bytes,bytes);
+    state.previous=bytes;
+    state.samples=Array.isArray(state.samples)?state.samples:[];
+    state.samples.push(bytes); state.samples=state.samples.slice(-20);
+    var lines=['已运行时长  '+duration(up),'启动于  '+stamp(start)];
+    var reloads=parseInt(store('surge_uptime_reload_count')||'0',10);
+    var lastReload=Number(store('surge_uptime_reload_last'));
+    var recordedStart=Number(store('surge_uptime_start'));
+    if (recordedStart>0 && Math.abs(recordedStart-start)<10 && reloads>0) {
+      lines.push('配置重载  '+reloads+' 次'+(lastReload>0?' · '+stamp(lastReload):''));
+    }
+    lines.push('','当前内存占比  '+mib(bytes),'观测峰值  '+mib(state.peak)+' · 最低 '+mib(state.low));
+    if (typeof previous==='number') {
+      var delta=(bytes-previous)/1048576;
+      var rounded=Number(delta.toFixed(1));
+      lines.push('较上次  '+(rounded>=0?'+':'')+rounded.toFixed(1)+' MiB');
+    }
+    lines.push('活动连接  '+p['active-requests']+' · DNS 缓存 '+p['dns-cache-entries']);
+    if (state.samples.length>=2) {
+      var min=Math.min.apply(null,state.samples),max=Math.max.apply(null,state.samples);
+      var bars='▁▂▃▄▅▆▇█';
+      lines.push('近期采样  '+state.samples.map(function(v){return bars.charAt(max===min?0:Math.round((v-min)/(max-min)*7));}).join(''));
+    }
+    lines.push('更新 '+clock(now)+' · 自动刷新 60 秒');
+    if (state.lastRestart) lines.push('已确认引擎重启 '+clock(state.lastRestart));
+    if (state.pending) {
+      var age=now-state.pending;
+      if (age<30) {save();finish(lines.join('\n')+'\n\n已发送重启请求，等待下次采样确认。');return;}
+      lines.push('上次重启请求未获确认，请查看 Surge 状态。');
+      delete state.pending;
+    }
+    if (button && state.armed && now-state.armed>=0 && now-state.armed<=20) {
+      delete state.armed;
+      state.pending=now;
+      if (!save()) {finish('无法保存重启状态，本次未执行重启。',true);return;}
+      rpc('restart_engine',{},function(e){
+        if (e) {
+          delete state.pending; save();
+          finish(lines.join('\n')+'\n\n重启接口未确认成功，请检查 Surge 状态。',true);
+        } else {
+          finish(lines.join('\n')+'\n\n已发送重启请求；连接会断开后重连。\n下次刷新确认结果。');
+        }
+      });
+      return;
+    }
+    if (button) state.armed=now;
+    else if (state.armed && now-state.armed>20) delete state.armed;
+    if (!save()) {finish('无法保存监控记录，本次未执行重启。',true);return;}
+    if (state.armed && now-state.armed<=20) {
+      lines.push('\n确认重启：20 秒内再点一次右上角刷新。\n所有连接将断开，运行时间与临时规则会重置。\n不再点击即取消；自动刷新不会执行重启。');
+    } else {
+      lines.push('\n手动重启：连续点两次右上角刷新（20 秒内）。\n重启会断开全部连接并清空临时规则。\n峰值仅统计本模块采样；重启后重新记录。');
+    }
+    finish(lines.join('\n'));
+  });
+})();
+
+}
 
 } else {
 // ============================================================
@@ -593,20 +861,101 @@ function finishPanel(onlineList, offlineList, unknownList, maxVisible, statusSuf
 
   var unknownTag = unknownList.length > 0 ? " · " + unknownList.length + " unknown" : "";
 
-  $done({
-    title:
-      "Tailscale Mesh (" +
-      onlineCount +
-      "/" +
-      totalCount +
-      " Online" +
-      unknownTag +
-      (statusSuffix || "") +
-      ")",
-    content: visibleLines.join("\n"),
-    icon: "network",
-    "icon-color": iconColor
+  var panelTitle = "Tailscale (" + onlineCount + "/" + totalCount + " 在线" + unknownTag + (statusSuffix || "") + ")";
+  var emitted = false;
+  function emit(extra) {
+    if (emitted) return; emitted = true;
+    $done({ title: panelTitle, content: visibleLines.concat(extra || []).join("\n"), icon: "network", "icon-color": iconColor });
+  }
+  function mcp(tool, args, cb) {
+    try {
+      $httpAPI("POST", "/v1/mcp", { jsonrpc: "2.0", id: tool, method: "tools/call",
+        params: { name: tool, arguments: args } }, function (reply) {
+        var val = null;
+        try {
+          var rpc = typeof reply === "string" ? JSON.parse(reply) : reply;
+          var res = rpc && rpc.result;
+          val = res && res.structuredContent;
+          if (val == null && res && res.content) {
+            var tx = res.content.filter(function(c){return c && c.type==="text";}).map(function(c){return c.text;}).join("\n");
+            if (tx) { try { val = JSON.parse(tx); } catch (_) { val = tx; } }
+          }
+        } catch (_) {}
+        cb(val);
+      });
+    } catch (_) { cb(null); }
+  }
+  mcp("get_profile", { variant: "effective" }, function (profile) {
+    var text = typeof profile === "string" ? profile : (profile && profile.profile) || "";
+    var m = text.match(/^([^=\n]+?)\s*=\s*tailscale\s*(?:[,;#]|$)/im);
+    if (!m) return emit([]);
+    mcp("get_proxy_runtime_status", { policy: m[1].trim() }, function (runtime) {
+      var ts = runtime && runtime.tailscale;
+      if (!ts) return emit(["【Tailscale 参数】状态暂不可用"]);
+      function lab(v){ return v == null || v === "" ? "—" : String(v); }
+      function num(v){ var n = Number(v); return isFinite(n) && v != null && v !== "" ? n : null; }
+      var lines = ["", "【Tailscale 参数】"];
+      lines.push("状态：" + lab(ts.state) + (ts.controlStage ? " · " + ts.controlStage : ""));
+      lines.push("策略：" + m[1].trim());
+      lines.push("IPv4：" + lab(ts.selfIPv4));
+      if (ts.selfIPv6) lines.push("IPv6：" + ts.selfIPv6);
+      var derp = Array.isArray(ts.derpConnections) ? ts.derpConnections : null;
+      var conn = 0, disconn = 0;
+      if (derp) derp.forEach(function(d){
+        if (d && d.connected === true) conn++;
+        if (d && d.connected === false) disconn++;
+      });
+      var cities = { hkg: "香港", tok: "东京", sin: "新加坡", tpe: "台北", syd: "悉尼", lax: "洛杉矶", sjc: "圣何塞", fra: "法兰克福", lhr: "伦敦", cdg: "巴黎", ams: "阿姆斯特丹" };
+      var code = String(ts.homeDERPRegionCode || "").toLowerCase();
+      lines.push("DERP：" + (cities[code] || String(ts.homeDERPRegionCode || "—").toUpperCase())
+        + (ts.homeDERPRegionID ? " #" + ts.homeDERPRegionID : "")
+        + (derp ? " · 已连 " + conn + "/" + derp.length + " · 未连 " + disconn + " · 未知 " + (derp.length - conn - disconn) : " · 连接 —"));
+      var exit = ts.exitNode || {};
+      lines.push("出口：" + (exit.enabled ? lab(exit.selector || "自动") : "未使用")
+        + (exit.status && exit.status !== "disabled" ? " · " + exit.status : ""));
+      lines.push("连接：TCP " + lab(ts.activeTCPConnections) + " / UDP " + lab(ts.activeUDPConnections));
+      if (Array.isArray(ts.peers)) {
+        var peers = ts.peers.filter(function(p){ return p && typeof p === "object"; });
+        var online = peers.filter(function(p){ return p.online === true || p.online === 1; });
+        var offline = peers.filter(function(p){ return p.online === false || p.online === 0; });
+        var direct = 0, relay = 0, peerRelay = 0;
+        online.forEach(function(p){
+          var st = String(p.status || "").toLowerCase();
+          if (st === "direct") direct++;
+          else if (st === "relay" || st === "relayed" || st === "derp") relay++;
+          else if (st === "peer-relay" || st === "peer_relay" || st === "peer relay") peerRelay++;
+        });
+        lines.push("设备：在线 " + online.length + " / 离线 " + offline.length
+          + " / 未知 " + (peers.length - online.length - offline.length) + " · 共 " + peers.length);
+        lines.push("在线路由：直连 " + direct + " / 中继 " + relay
+          + (peerRelay ? " / Peer Relay " + peerRelay : "")
+          + " / 未知 " + (online.length - direct - relay - peerRelay));
+        online.slice(0, 6).forEach(function(p){
+          var name = String(p.name || "未命名设备").split(".")[0];
+          var st = String(p.status || "").toLowerCase();
+          var kind = st === "direct" ? "● 直连" : (st === "relay" || st === "relayed" || st === "derp") ? "○ 中继" : "○ 未知";
+          var lat = num(p.latencyMs);
+          var latText;
+          if (lat !== null) latText = lat + " ms";
+          else {
+            var map = ts.netcheck && ts.netcheck.regionLatencyMs;
+            var probe = (st === "relay" || st === "relayed" || st === "derp") && num(p.derpRegionID) > 0 && map
+              ? num(map[String(p.derpRegionID)]) : null;
+            latText = probe !== null ? "DERP探测 " + probe + " ms" : "延迟 —";
+          }
+          var recent = typeof p.lastActivityAgo === "string" && /\d/.test(p.lastActivityAgo) ? " · 最近活动 " + p.lastActivityAgo : "";
+          var derpInfo = (st === "relay" || st === "relayed" || st === "derp") && p.derpRegionCode
+            ? " · " + String(p.derpRegionCode).toUpperCase() : "";
+          lines.push(kind + " · " + name + derpInfo + " · " + latText + recent);
+        });
+        if (offline.length) lines.push("离线：" + offline.slice(0, 3).map(function(p){
+          return String(p.name || "未命名设备").split(".")[0];
+        }).join("、") + (offline.length > 3 ? "；另有 " + (offline.length - 3) + " 台" : ""));
+      }
+      emit(lines);
+    });
   });
+  setTimeout(function () { emit([]); }, 6000);
 }
 
 safeRun(function main() {
