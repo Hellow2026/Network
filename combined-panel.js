@@ -578,139 +578,7 @@ if (mode === "record") {
 } else {
   $done(doPanel());
 }
-
-} else {
-// Surge 内存监控与重启 V1.0
-// Requires HTTP API MCP enabled (Surge iOS 6+).
-// Auto/cron/editor/API runs only monitor. Two genuine panel button presses
-// within 20 seconds restart the engine and drop existing connections.
-(function () {
-  'use strict';
-  var KEY = 'surge_memory_monitor_v1';
-  var now = Date.now() / 1000;
-  var button = typeof $trigger !== 'undefined' && $trigger === 'button';
-  var state = {};
-  try { state = JSON.parse($persistentStore.read(KEY) || '{}'); } catch (_) {}
-  function save() { return $persistentStore.write(JSON.stringify(state), KEY); }
-  function mib(n) { return (n / 1048576).toFixed(1) + ' MiB'; }
-  function clock(t) {
-    var d = new Date(t * 1000);
-    return [d.getHours(),d.getMinutes(),d.getSeconds()].map(function(n){return ('0'+n).slice(-2);}).join(':');
-  }
-  function duration(sec) {
-    sec = Math.max(0, Math.floor(sec));
-    var d = Math.floor(sec / 86400);
-    var h = Math.floor((sec % 86400) / 3600);
-    var m = Math.floor((sec % 3600) / 60);
-    var s = sec % 60;
-    if (d > 0) return d + ' 天 ' + h + ' 小时 ' + m + ' 分';
-    if (h > 0) return h + ' 小时 ' + m + ' 分';
-    if (m > 0) return m + ' 分 ' + s + ' 秒';
-    return s + ' 秒';
-  }
-  function stamp(t) {
-    var d = new Date(t * 1000);
-    function p(n) { return ('0' + n).slice(-2); }
-    return p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
-  }
-  function store(k) {
-    try { return $persistentStore.read(k); } catch (_) { return null; }
-  }
-  function finish(text, bad) {
-    $done({title:'Surge 运行监控',content:text,style:bad?'error':'info'});
-  }
-  function rpc(name, args, callback) {
-    try {
-      $httpAPI('POST','/v1/mcp',{
-        jsonrpc:'2.0',id:1,method:'tools/call',params:{name:name,arguments:args}
-      },function(r){
-        if (!r || r.error || !r.result || r.result.isError) {
-          callback(new Error('MCP 接口不可用或调用失败')); return;
-        }
-        var items = r.result.content || [];
-        var text = items.filter(function(x){return x.type==='text';}).map(function(x){return x.text;}).join('\n');
-        callback(null,text);
-      });
-    } catch(e) { callback(e); }
-  }
-  rpc('dump_runtime_data',{type:'performance'},function(err,text){
-    if (err) {
-      finish('内存读取失败：'+err.message+'\n需 Surge iOS 6+ 并启用 http-api-mcp。\n本次未执行重启。',true); return;
-    }
-    var p;
-    try { p=JSON.parse(text); } catch (_) { finish('性能数据解析失败，本次未执行重启。',true); return; }
-    var bytes=Number(p['memory-bytes']), up=Number(p.uptime);
-    if (!isFinite(bytes)||bytes<=0||!isFinite(up)||up<0) {finish('性能数据缺少有效内存或运行时间，本次未执行重启。',true);return;}
-    var start=now-up;
-    var changed=typeof state.start!=='number'||Math.abs(start-state.start)>5;
-    if (changed) {
-      var pending=state.pending;
-      state={start:start,peak:bytes,low:bytes,samples:[],pending:pending};
-    }
-    if (state.pending && start>=state.pending-2 && changed) {
-      state.lastRestart=now; delete state.pending;
-    }
-    var previous=state.previous;
-    state.peak=Math.max(Number(state.peak)||bytes,bytes);
-    state.low=Math.min(Number(state.low)||bytes,bytes);
-    state.previous=bytes;
-    state.samples=Array.isArray(state.samples)?state.samples:[];
-    state.samples.push(bytes); state.samples=state.samples.slice(-20);
-    var lines=['已运行时长  '+duration(up),'启动于  '+stamp(start)];
-    var reloads=parseInt(store('surge_uptime_reload_count')||'0',10);
-    var lastReload=Number(store('surge_uptime_reload_last'));
-    var recordedStart=Number(store('surge_uptime_start'));
-    if (recordedStart>0 && Math.abs(recordedStart-start)<10 && reloads>0) {
-      lines.push('配置重载  '+reloads+' 次'+(lastReload>0?' · '+stamp(lastReload):''));
-    }
-    lines.push('','当前内存占比  '+mib(bytes),'观测峰值  '+mib(state.peak)+' · 最低 '+mib(state.low));
-    if (typeof previous==='number') {
-      var delta=(bytes-previous)/1048576;
-      var rounded=Number(delta.toFixed(1));
-      lines.push('较上次  '+(rounded>=0?'+':'')+rounded.toFixed(1)+' MiB');
-    }
-    lines.push('活动连接  '+p['active-requests']+' · DNS 缓存 '+p['dns-cache-entries']);
-    if (state.samples.length>=2) {
-      var min=Math.min.apply(null,state.samples),max=Math.max.apply(null,state.samples);
-      var bars='▁▂▃▄▅▆▇█';
-      lines.push('近期采样  '+state.samples.map(function(v){return bars.charAt(max===min?0:Math.round((v-min)/(max-min)*7));}).join(''));
-    }
-    lines.push('更新 '+clock(now)+' · 自动刷新 60 秒');
-    if (state.lastRestart) lines.push('已确认引擎重启 '+clock(state.lastRestart));
-    if (state.pending) {
-      var age=now-state.pending;
-      if (age<30) {save();finish(lines.join('\n')+'\n\n已发送重启请求，等待下次采样确认。');return;}
-      lines.push('上次重启请求未获确认，请查看 Surge 状态。');
-      delete state.pending;
-    }
-    if (button && state.armed && now-state.armed>=0 && now-state.armed<=20) {
-      delete state.armed;
-      state.pending=now;
-      if (!save()) {finish('无法保存重启状态，本次未执行重启。',true);return;}
-      rpc('restart_engine',{},function(e){
-        if (e) {
-          delete state.pending; save();
-          finish(lines.join('\n')+'\n\n重启接口未确认成功，请检查 Surge 状态。',true);
-        } else {
-          finish(lines.join('\n')+'\n\n已发送重启请求；连接会断开后重连。\n下次刷新确认结果。');
-        }
-      });
-      return;
-    }
-    if (button) state.armed=now;
-    else if (state.armed && now-state.armed>20) delete state.armed;
-    if (!save()) {finish('无法保存监控记录，本次未执行重启。',true);return;}
-    if (state.armed && now-state.armed<=20) {
-      lines.push('\n确认重启：20 秒内再点一次右上角刷新。\n所有连接将断开，运行时间与临时规则会重置。\n不再点击即取消；自动刷新不会执行重启。');
-    } else {
-      lines.push('\n手动重启：连续点两次右上角刷新（20 秒内）。\n重启会断开全部连接并清空临时规则。\n峰值仅统计本模块采样；重启后重新记录。');
-    }
-    finish(lines.join('\n'));
-  });
-})();
-
 }
-
 }else{
 
 function __fmtBytes(n){ if(n==null||!isFinite(n)) return "—"; var u=["B","KiB","MiB","GiB","TiB"],i=0; while(n>=1024&&i<4){n/=1024;i++;} return n.toFixed(i?2:0)+" "+u[i]; }
@@ -740,6 +608,7 @@ function __fetchTraffic(cb){
 
 var __wgLine=""; var __wgIps=null; var __origDone=$done;
 function __wgCb(out){
+ if(__arg.indexOf("panel=wg")===-1){ $done=function(panel){ __origDone(panel); }; __runTS(); return; }
  __fetchTraffic(function(tline){
   var __now=new Date(); var __pad=function(n){return (n<10?"0":"")+n;};
   var __time="更新时间："+__pad(__now.getHours())+":"+__pad(__now.getMinutes())+":"+__pad(__now.getSeconds());
@@ -748,7 +617,9 @@ function __wgCb(out){
     return;
   }
   __wgLine="";
-  $done=function(panel){ __origDone(panel); };
+ });
+}
+function __runTS(){
 // Tailscale 面板（自研）：设备在线走 API，参数走 Surge MCP
 (function () {
   var raw = typeof $argument !== "undefined" ? String($argument) : "";
@@ -759,10 +630,10 @@ function __wgCb(out){
   var maxVisible = Math.max(1, Math.min(20, parseInt(args.max_visible, 10) || 5));
   var hideDup = args.hide_dup !== "false";
   function fancy(n) { return String(n).replace(/\d/g, function (d) { return "𝟎𝟏𝟐𝟑𝟒𝟓𝟔𝟕𝟖𝟗"[d]; }); }
-  function done(title, lines, color) { $done({ title: title, content: lines.join("\n"), icon: "network", "icon-color": color || "#007AFF" }); }
-  if (!apiKey || apiKey === "tskey-api-xxx" || apiKey.indexOf("{{{") !== -1) {
-    done("𝒯𝒶𝒾𝓁𝓈𝒸𝒶𝓁𝑒 · 异常", ["😅 未填 API_KEY", "模块编辑参数里填 tskey-api- 开头的令牌"], "#FF3B30"); return;
-  }
+  var __finished = false;
+  function done(title, lines, color) { if (__finished) return; __finished = true; $done({ title: title, content: lines.join("\n"), icon: "network", "icon-color": color || "#007AFF" }); }
+  setTimeout(function () { done("𝒯𝒶𝒾𝓁𝓈𝒸𝒶𝓁𝑒 · 异常", ["😅 请求超时", "api.tailscale.com 没响应，检查节点或规则"], "#FF3B30"); }, 20000);
+
   function rel(iso) {
     var t = Date.parse(iso || ""); if (!isFinite(t)) return "";
     var s = Math.max(0, (Date.now() - t) / 1000);
@@ -836,41 +707,8 @@ function __wgCb(out){
       });
     });
   }
-  var url = "https://api.tailscale.com/api/v2/tailnet/" + encodeURIComponent(tailnet) + "/devices?fields=all";
-  function request(auth, cb) {
-    $httpClient.get({ url: url, headers: { Authorization: auth, Accept: "application/json" }, timeout: 15 }, cb);
-  }
-  function handle(error, response, data, retried) {
-    var status = response ? Number(response.status || response.statusCode || 0) : 0;
-    if (!error && (status === 401 || status === 403) && !retried) {
-      var basic = ""; try { basic = btoa(apiKey + ":"); } catch (e) {}
-      if (basic) return request("Basic " + basic, function (e2, r2, d2) { handle(e2, r2, d2, true); });
-    }
-    if (error || status !== 200) {
-      var msg = ""; try { var j = JSON.parse(data || "{}"); msg = j.message || j.error || ""; } catch (e) {}
-      done("𝒯𝒶𝒾𝓁𝓈𝒸𝒶𝓁𝑒 · 异常", ["😅 获取设备失败" + (status ? "（HTTP " + status + "）" : ""), error ? String(error) : (msg || "服务器未返回设备列表"), "key 长度：" + apiKey.length + " · 前缀：" + (apiKey.indexOf("tskey-api-") === 0 ? "tskey-api- ✓" : "不对 ✗"), "tailnet：" + tailnet], "#FF3B30");
-      return;
-    }
-    var devices = []; try { devices = JSON.parse(data || "{}").devices || []; } catch (e) {}
-    var seen = {}, dup = 0, on = [], off = [];
-    devices.forEach(function (d) {
-      var name = String(d.hostname || d.name || "未命名设备").split(".")[0];
-      var key = name.replace(/-\d+$/, "").toLowerCase();
-      if (hideDup && seen[key]) { dup++; return; }
-      seen[key] = true;
-      var t = Date.parse(d.lastSeen || "");
-      var online = d.online === true || (isFinite(t) && Date.now() - t < 5 * 60 * 1000);
-      (online ? on : off).push((online ? "🟢 " : "⚪ ") + name + (online ? "" : (rel(d.lastSeen) ? " · " + rel(d.lastSeen) : "")));
-    });
-    var all = on.concat(off), lines = all.slice(0, maxVisible);
-    if (all.length > lines.length) lines.push("… " + (all.length - lines.length) + " more nodes folded");
-    var title = "𝒯𝒶𝒾𝓁𝓈𝒸𝒶𝓁𝑒 (" + fancy(on.length) + "/" + fancy(all.length) + " 在线" + (dup ? " · " + fancy(dup) + " 𝓭𝓾𝓹 𝓱𝓲𝓭𝓭𝓮𝓷" : "") + ")";
-    paramsLines(function (extra) { done(title, lines.concat(extra), on.length === 0 ? "#FF3B30" : on.length < all.length ? "#007AFF" : "#34C759"); });
-  }
-  request("Bearer " + apiKey, function (e, r, d) { handle(e, r, d, false); });
+  paramsLines(function (extra) { done("𝒯𝒶𝒾𝓁𝓈𝒸𝒶𝓁𝑒 参数", extra.slice(1), "#007AFF"); });
 })();
-
- });
 }
 // ============================================================
 // 𝓦𝓰𝓛𝓸𝓸𝓹𝓫𝓪𝓬𝓴 · 检查 + 生成密钥（合并版）
