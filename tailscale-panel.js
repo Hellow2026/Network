@@ -213,8 +213,8 @@ function finishPanel(onlineList, offlineList, unknownList, maxVisible, statusSuf
           var res = rpc && rpc.result;
           val = res && res.structuredContent;
           if (val == null && res && res.content) {
-            var t = res.content.filter(function(c){return c && c.type==="text";}).map(function(c){return c.text;}).join("\n");
-            if (t) { try { val = JSON.parse(t); } catch (_) { val = t; } }
+            var tx = res.content.filter(function(c){return c && c.type==="text";}).map(function(c){return c.text;}).join("\n");
+            if (tx) { try { val = JSON.parse(tx); } catch (_) { val = tx; } }
           }
         } catch (_) {}
         cb(val);
