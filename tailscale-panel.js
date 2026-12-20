@@ -179,7 +179,7 @@ function finishPanel(onlineList, offlineList, unknownList, maxVisible, statusSuf
   var onlineCount = onlineList.length;
   var totalCount = allLines.length;
 
-  var visibleLines = allLines.slice(0, maxVisible);
+  var visibleLines = allLines.slice(0, Math.max(1, maxVisible - 2));
   var hiddenCount = totalCount - visibleLines.length;
   if (hiddenCount > 0) {
     visibleLines.push("… " + hiddenCount + " more nodes folded");
@@ -229,10 +229,11 @@ function finishPanel(onlineList, offlineList, unknownList, maxVisible, statusSuf
       var ts = runtime && runtime.tailscale;
       if (!ts) return emit([]);
       var lines = [];
-      lines.push("状态 " + (ts.state || "—") + " · DERP " + String(ts.homeDERPRegionCode || "—").toUpperCase()
+      lines.push((ts.state || "—") + " · DERP " + String(ts.homeDERPRegionCode || "—").toUpperCase()
         + " · TCP " + (ts.activeTCPConnections != null ? ts.activeTCPConnections : "—")
-        + "/UDP " + (ts.activeUDPConnections != null ? ts.activeUDPConnections : "—"));
-      if (ts.selfIPv4) lines.push("本机 " + ts.selfIPv4 + " · 出口 " + ((ts.exitNode && ts.exitNode.enabled) ? (ts.exitNode.selector || "自动") : "未使用"));
+        + "/UDP " + (ts.activeUDPConnections != null ? ts.activeUDPConnections : "—")
+        + (ts.selfIPv4 ? " · " + ts.selfIPv4 : "")
+        + " · 出口 " + ((ts.exitNode && ts.exitNode.enabled) ? (ts.exitNode.selector || "自动") : "未使用"));
       emit(lines);
     });
   });
