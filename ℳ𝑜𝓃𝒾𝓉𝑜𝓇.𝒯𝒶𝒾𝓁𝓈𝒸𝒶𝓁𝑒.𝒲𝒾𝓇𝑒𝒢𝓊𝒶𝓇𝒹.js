@@ -630,7 +630,7 @@ function __runTS(){
   var minOfflineHours = Math.max(1, Math.min(720, parseInt(args.min_offline_hours, 10) || 24));
   function fancy(n) { var m = ["𝟎","𝟏","𝟐","𝟑","𝟒","𝟓","𝟔","𝟕","𝟖","𝟗"]; return String(n).replace(/\d/g, function (d) { return m[Number(d)]; }); }
   var __finished = false;
-  function done(title, lines, color) { if (__finished) return; __finished = true; var now = new Date(); var pad = function (n) { return (n < 10 ? "0" : "") + n; }; var wg = __wgOut || {}; var wgLines = ["", "【𝒲𝒾𝓇𝑒𝒢𝓊𝒶𝓇𝒹 ℒ𝑜𝑜𝓅𝒷𝒶𝒸𝓀】"].concat(String(wg.content || "😅 WG 状态暂不可用").split("\n")); if (__wgTraffic) wgLines.push(__wgTraffic); wgLines.push("更新时间：" + pad(now.getHours()) + ":" + pad(now.getMinutes()) + ":" + pad(now.getSeconds())); $done({ title: title, content: lines.concat(wgLines).join("\n"), style: wg.style || "info", icon: wg.style === "error" ? "exclamationmark.triangle.fill" : "point.3.connected.trianglepath.dotted", "icon-color": wg.style === "error" ? "#FF3B30" : (color || "#007AFF") }); }
+  function done(title, lines, color) { if (__finished) return; __finished = true; var now = new Date(); var pad = function (n) { return (n < 10 ? "0" : "") + n; }; var wg = __wgOut || {}; var wgLines = ["", "【WireGuard Loopback】"].concat(String(wg.content || "😅 WG 状态暂不可用").split("\n")); if (__wgTraffic) wgLines.push(__wgTraffic); wgLines.push("更新时间：" + pad(now.getHours()) + ":" + pad(now.getMinutes()) + ":" + pad(now.getSeconds())); $done({ title: title, content: lines.concat(wgLines).join("\n"), style: wg.style || "info", icon: wg.style === "error" ? "exclamationmark.triangle.fill" : "point.3.connected.trianglepath.dotted", "icon-color": wg.style === "error" ? "#FF3B30" : (color || "#007AFF") }); }
   setTimeout(function () { done("𝒯𝒶𝒾𝓁𝓈𝒸𝒶𝓁𝑒 𝒲𝒾𝓇𝑒𝒢𝓊𝒶𝓇𝒹 · 异常", ["😅 请求超时", "api.tailscale.com 没响应，检查节点或规则"], "#FF3B30"); }, 20000);
 
   if (!apiKey || apiKey === "tskey-api-xxx" || apiKey.indexOf("{{{") !== -1) {
@@ -671,7 +671,7 @@ function __runTS(){
         var ts = runtime && runtime.tailscale;
         if (!ts) return once(["", "𝒯𝒶𝒾𝓁𝓈𝒸𝒶𝓁𝑒 参数状态暂不可用"]);
         function lab(v) { return v == null || v === "" ? "—" : String(v); }
-        var lines = ["", "【𝒯𝒶𝒾𝓁𝓈𝒸𝒶𝓁𝑒 𝒫𝒶𝓇𝒶𝓂𝓈】"];
+        var lines = ["", "【Tailscale Params】"];
         lines.push("状态：" + lab(ts.state) + (ts.controlStage ? " · " + ts.controlStage : ""));
         lines.push("策略：" + policy);
         lines.push("IPv4：" + lab(ts.selfIPv4));
@@ -744,7 +744,7 @@ function __runTS(){
     var all = on.concat(off), lines = all.slice(0, maxVisible);
     if (all.length > lines.length) lines.push("… " + (all.length - lines.length) + " more nodes folded");
     var title = "𝒯𝒶𝒾𝓁𝓈𝒸𝒶𝓁𝑒 𝒲𝒾𝓇𝑒𝒢𝓊𝒶𝓇𝒹";
-    lines.unshift("【𝒯𝒶𝒾𝓁𝓈𝒸𝒶𝓁𝑒 " + on.length + "/" + all.length + " 𝒪𝓃𝓁𝒾𝓃𝑒" + (dup ? " · " + dup + " 𝓭𝓾𝓹 𝓱𝓲𝓭𝓭𝓮𝓷" : "") + "】");
+    lines.unshift("【Tailscale " + on.length + "/" + all.length + " Online" + (dup ? " · " + dup + " dup hidden" : "") + "】");
     var baseNames = {};
     devices.forEach(function (d) { baseNames[String(d.hostname || d.name || "").split(".")[0].toLowerCase()] = true; });
     var ghosts = devices.filter(function (d) {
@@ -839,8 +839,8 @@ function valueOf(block, key) {
 }
 
 function ok(content) {
-  if (!content && typeof __wgIps !== "undefined" && __wgIps) content = "【ℒ𝑜𝑜𝓅𝒷𝒶𝒸𝓀 𝒪𝒦 😋】\nA " + __wgIps.ipa + " · B " + __wgIps.ipb;
-  return { title: "𝒲𝒢 ℒ𝑜𝑜𝓅𝒷𝒶𝒸𝓀", content: content || "【ℒ𝑜𝑜𝓅𝒷𝒶𝒸𝓀 𝒪𝒦 😋】", style: "good", icon: "checkmark.circle.fill", "icon-color": "#34C759" };
+  if (!content && typeof __wgIps !== "undefined" && __wgIps) content = "【😋 ℒ𝑜𝑜𝓅𝒷𝒶𝒸𝓀 𝒪𝒦】\nA " + __wgIps.ipa + " · B " + __wgIps.ipb;
+  return { title: "𝒲𝒢 ℒ𝑜𝑜𝓅𝒷𝒶𝒸𝓀", content: content || "【😋 ℒ𝑜𝑜𝓅𝒷𝒶𝒸𝓀 𝒪𝒦】", style: "good", icon: "checkmark.circle.fill", "icon-color": "#34C759" };
 }
 
 function bad(fails) {
