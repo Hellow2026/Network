@@ -447,6 +447,7 @@ function __runTS(){
   var apiKey = (args.apikey || "").replace(/[\s"']/g, "");
   var maxVisible = Math.max(1, Math.min(20, parseInt(args.max_visible, 10) || 5));
   var hideDup = args.hide_dup !== "false";
+  var showIp = args.show_ip !== "false";
   var cleanDup = args.clean_dup === "true";
   var dryRun = args.dry_run === "true";
   var minOfflineHours = Math.max(1, Math.min(720, parseInt(args.min_offline_hours, 10) || 24));
@@ -563,7 +564,8 @@ function __runTS(){
       seen[key] = true;
       var t = Date.parse(d.lastSeen || "");
       var online = d.online === true || (isFinite(t) && Date.now() - t < 5 * 60 * 1000);
-      (online ? on : off).push((online ? "🟢 " : "⚪ ") + name + (online ? "" : (rel(d.lastSeen) ? " · " + rel(d.lastSeen) : "")));
+      var ip = showIp && d.addresses && d.addresses[0] ? " · " + d.addresses[0] : "";
+      (online ? on : off).push((online ? "🟢 " : "⚪ ") + name + ip + (online ? "" : (rel(d.lastSeen) ? " · " + rel(d.lastSeen) : "")));
     });
     var all = on.concat(off), lines = all.slice(0, maxVisible);
     if (all.length > lines.length) lines.push("… " + (all.length - lines.length) + " more nodes folded");
