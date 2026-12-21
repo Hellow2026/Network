@@ -22,7 +22,7 @@ if(__arg.indexOf("panel=memory")!==-1){
     var title = '𝒮𝓊𝓇𝑔𝑒 ℳ𝑜𝓃𝒾𝓉𝑜𝓇';
     var iosReference = 50 * 1024 * 1024;
     var panels = {}, errors = {};
-    var pending = 3, closed = false, requestId = 0;
+    var pending = 2, closed = false, requestId = 0;
     var deadline = setTimeout(render, 7000);
 
     function isObject(value) {
@@ -169,7 +169,7 @@ if(__arg.indexOf("panel=memory")!==-1){
         if (closed) return;
         closed = true;
         clearTimeout(deadline);
-        var perf = panels.performance || {}, status = panels.status || {};
+        var perf = panels.performance || {};
         var memory = number(perf['memory-bytes']), uptime = number(perf.uptime);
         var down = interfaceTotal(panels.traffic, 'in'), up = interfaceTotal(panels.traffic, 'out');
         var downSpeed = interfaceTotal(panels.traffic, 'inCurrentSpeed');
@@ -231,14 +231,7 @@ if(__arg.indexOf("panel=memory")!==-1){
         if (!hasStats && errors.performance === '无响应' && errors.traffic === '无响应') {
             lines.push('请检查 Surge MCP 是否已开启');
         }
-        var version = label(status.version), build = label(status.build), system = label(status.system);
-        var statusIssue = issue('status', !version);
-        lines.push('', '【版本/更新时间】');
-        lines.push('Surge ' + (version || '—') + (build ? ' · Build ' + build : '') + (system ? ' · ' + system : ''));
-        if (statusIssue) lines.push('版本：' + statusIssue);
-        lines.push('面板 ' + panelVersion + ' · 更新 ' + timestamp(now) + '（本机时间）');
-        lines.push('进入面板时检查刷新（间隔60秒） · 读取截止 7 秒');
-        var partial = performanceIssue || trafficIssue || statusIssue;
+        var partial = performanceIssue || trafficIssue;
         var button = typeof $trigger !== 'undefined' && $trigger === 'button';
         var doRestart = false;
         if (button && rtState.armed && nowSec - rtState.armed >= 0 && nowSec - rtState.armed <= 20) {
@@ -268,7 +261,6 @@ if(__arg.indexOf("panel=memory")!==-1){
     call('dump_runtime_data', { type: 'traffic' }, true, function (data, error) {
         setPanel('traffic', data, error);
     });
-    call('get_status', {}, true, function (data, error) { setPanel('status', data, error); });
 })();
 
 }else if(__arg.indexOf("record")!==-1){
