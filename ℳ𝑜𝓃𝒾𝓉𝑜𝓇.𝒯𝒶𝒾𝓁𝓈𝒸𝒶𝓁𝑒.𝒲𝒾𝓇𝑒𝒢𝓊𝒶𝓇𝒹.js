@@ -21,7 +21,7 @@ if(__arg.indexOf("panel=memory")!==-1){
 
     var title = '𝒮𝓊𝓇𝑔𝑒 ℳ𝑜𝓃𝒾𝓉𝑜𝓇';
     var iosReference = 50 * 1024 * 1024;
-    var panels = {}, errors = {}, tunnelPhase = '策略识别';
+    var panels = {}, errors = {};
     var pending = 3, closed = false, requestId = 0;
     var deadline = setTimeout(render, 7000);
 
@@ -88,64 +88,6 @@ if(__arg.indexOf("panel=memory")!==-1){
         try { $persistentStore.write(value, key); } catch (_) {}
     }
 
-    function profilePolicy(value) {
-        var text = typeof value === 'string' ? value : value && value.profile;
-        if (typeof text !== 'string') return null;
-        var lines = text.split(/\r?\n/), inProxy = false, recognized = false;
-        for (var i = 0; i < lines.length; i++) {
-            var line = lines[i].replace(/^\uFEFF/, '').trim();
-            var section = line.match(/^\[([^\]]+)\]/);
-            if (section) {
-                if (inProxy) break;
-                var name = section[1].trim().toLowerCase();
-                inProxy = name === 'proxy';
-                if (inProxy || name === 'general' || name === 'rule') recognized = true;
-                continue;
-            }
-            if (!inProxy || /^(?:#|;|\/\/)/.test(line)) continue;
-            var match = line.match(/^([^=]+?)\s*=\s*tailscale\s*(?:[,;#]|\/\/|$)/i);
-            if (match) {
-                var policy = match[1].trim().replace(/^(["'])(.*)\1$/, '$2');
-                if (policy) return policy;
-            }
-        }
-        return recognized ? '' : null;
-    }
-
-    function loadTunnel() {
-        var generation = readCache(policyGenerationKey);
-        var cached, now = Date.now();
-        try { cached = JSON.parse(readCache(policyCacheKey)); } catch (_) {}
-        if (isObject(cached) && cached.generation === generation && typeof cached.policy === 'string'
-                && Number.isFinite(cached.at) && cached.at <= now && now - cached.at < policyCacheTtl) {
-            return loadTunnelStatus(cached.policy, generation);
-        }
-        call('get_profile', { variant: 'effective' }, false, function (profile, error) {
-            if (error) return setPanel('tunnel', null, '策略识别' + error);
-            var policy = profilePolicy(profile);
-            if (policy === null) return setPanel('tunnel', null, '策略识别响应格式异常');
-            if (readCache(policyGenerationKey) !== generation) {
-                return setPanel('tunnel', null, '配置已更新，等待下次刷新');
-            }
-            // Persist only the policy name (or a confirmed absence), never the profile text.
-            writeCache(policyCacheKey, JSON.stringify({ generation: generation, at: Date.now(), policy: policy }));
-            loadTunnelStatus(policy, generation);
-        });
-    }
-
-    function loadTunnelStatus(policy, generation) {
-        if (!policy) return setPanel('tunnel', { note: '当前配置未设置 Tailscale 策略' });
-        tunnelPhase = '运行状态';
-        call('get_proxy_runtime_status', { policy: policy }, true, function (runtime, error) {
-            if (readCache(policyGenerationKey) !== generation) {
-                return setPanel('tunnel', null, '配置已更新，等待下次刷新');
-            }
-            if (error) return setPanel('tunnel', null, '运行状态' + error);
-            if (!isObject(runtime.tailscale)) return setPanel('tunnel', null, '策略运行状态暂不可用');
-            setPanel('tunnel', { data: runtime.tailscale, policy: policy });
-        });
-    }
-
     function number(value) {
         if (typeof value !== 'number' && (typeof value !== 'string' || !value.trim())) return null;
         var n = Number(value);
@@ -194,118 +136,6 @@ if(__arg.indexOf("panel=memory")!==-1){
     function label(value, limit) {
         if (typeof value !== 'string' && typeof value !== 'number') return '';
         return String(value).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, limit || 40);
-    }
-
-    function pathKind(peer) {
-        var route = label(peer.status).toLowerCase();
-        // DERP metadata alone does not establish the current path.
-        if (route === 'direct') return '直连';
-        if (/^(?:relay|relayed|derp)$/.test(route)) return '中继';
-        if (/^peer[-_ ]relay$/.test(route)) return 'Peer Relay';
-        return '未知';
-    }
-
-    var cities = {
-        ams: '阿姆斯特丹', blr: '班加罗尔', bom: '孟买', cdg: '巴黎', dfw: '达拉斯',
-        fra: '法兰克福', hel: '赫尔辛基', hkg: '香港', jnb: '约翰内斯堡', kix: '大阪',
-        lax: '洛杉矶', lhr: '伦敦', mad: '马德里', mia: '迈阿密', nue: '纽伦堡',
-        nyc: '纽约', ord: '芝加哥', par: '巴黎', sao: '圣保罗', sea: '西雅图',
-        sel: '首尔', sfo: '旧金山', sin: '新加坡', sjc: '圣何塞', sto: '斯德哥尔摩',
-        syd: '悉尼', tok: '东京', tor: '多伦多', tpe: '台北', waw: '华沙', yyz: '多伦多'
-    };
-
-    function region(code, id) {
-        var key = label(code, 12).toLowerCase();
-        var name = key && (Object.prototype.hasOwnProperty.call(cities, key) ? cities[key] : key.toUpperCase());
-        var suffix = label(id, 10);
-        return [name, suffix && '#' + suffix].filter(Boolean).join(' ') || '—';
-    }
-
-    function activity(value) {
-        // Numeric lastActivityAgo has no verified unit; do not invent seconds.
-        if (typeof value !== 'string') return '—';
-        var text = label(value, 32);
-        return /\d\s*(?:ms\b|s\b|secs?\b|seconds?\b|m\b|mins?\b|minutes?\b|h\b|hrs?\b|hours?\b|d\b|days?\b|毫秒|秒|分钟|分|小时|时|天)/i.test(text) ? text : '—';
-    }
-
-    function shortPeer(peer, ts, kind) {
-        var name = label(label(peer.name, 128).split('.')[0], 24) || '未命名设备';
-        var info = [(kind === '直连' ? '● ' : '○ ') + kind, name];
-        if (kind === '中继' && (peer.derpRegionCode || peer.derpRegionID)) {
-            info.push(region(peer.derpRegionCode, peer.derpRegionCode ? null : peer.derpRegionID));
-        }
-        var latency = number(peer.latencyMs);
-        if (latency !== null) {
-            info.push(latency + ' ms');
-        } else {
-            var map = ts.netcheck && ts.netcheck.regionLatencyMs;
-            var probe = kind === '中继' && number(peer.derpRegionID) > 0 && isObject(map)
-                ? number(map[String(peer.derpRegionID)]) : null;
-            info.push(probe !== null ? 'DERP探测 ' + probe + ' ms' : '延迟 —');
-        }
-        var recent = activity(peer.lastActivityAgo);
-        if (recent !== '—') info.push('最近活动 ' + recent);
-        return info.join(' · ');
-    }
-
-    function count(value) {
-        var n = number(value);
-        return n === null ? '—' : String(Math.floor(n));
-    }
-
-    function tunnelLines(tunnel) {
-        var ts = tunnel && tunnel.data;
-        if (!ts) return ['Tailscale · ' + (tunnel ? tunnel.note : '状态暂不可用')];
-
-        var stage = label(ts.controlStage);
-        var lines = ['状态：' + (label(ts.state) || '状态未知') + (stage ? ' · ' + stage : '')];
-        lines.push('策略：' + (label(tunnel.policy) || '—'));
-        lines.push('IPv4：' + (label(ts.selfIPv4) || '—'));
-        if (label(ts.selfIPv6, 64)) lines.push('IPv6：' + label(ts.selfIPv6, 64));
-        var derp = Array.isArray(ts.derpConnections) ? ts.derpConnections : null;
-        var connected = 0, disconnected = 0;
-        if (derp) derp.forEach(function (item) {
-            if (item && item.connected === true) connected++;
-            if (item && item.connected === false) disconnected++;
-        });
-        lines.push('DERP：' + region(ts.homeDERPRegionCode, ts.homeDERPRegionID)
-            + (derp ? ' · 已连 ' + connected + '/' + derp.length + ' · 未连 ' + disconnected
-                + ' · 未知 ' + (derp.length - connected - disconnected) : ' · 连接 —'));
-        // No verified per-region keys in derpConnections: do not guess their names.
-        var exit = ts.exitNode || {};
-        var exitStatus = label(exit.status);
-        var who = label(exit.selector);
-        var exitLabel = exit.enabled && exitStatus !== 'disabled' ? (who && who !== 'auto' ? who : '自动')
-            : (exit.enabled === false || exitStatus === 'disabled' ? '未使用' : '—');
-        lines.push('出口：' + exitLabel + (exitStatus && exitStatus !== 'disabled' ? ' · ' + exitStatus : ''));
-        lines.push('连接：TCP ' + count(ts.activeTCPConnections) + ' / UDP ' + count(ts.activeUDPConnections));
-
-        if (!Array.isArray(ts.peers)) return lines.concat('设备：在线 — / 离线 — / 未知 —');
-        var peers = ts.peers.filter(isObject);
-        var online = peers.filter(function (peer) { return peer.online === true || peer.online === 1; });
-        var offline = peers.filter(function (peer) { return peer.online === false || peer.online === 0; });
-        var direct = 0, relay = 0, peerRelay = 0;
-        online.forEach(function (peer) {
-            var kind = pathKind(peer);
-            if (kind === '直连') direct++;
-            if (kind === '中继') relay++;
-            if (kind === 'Peer Relay') peerRelay++;
-        });
-        var unknown = online.length - direct - relay - peerRelay;
-        lines.push('设备：在线 ' + online.length + ' / 离线 ' + offline.length + ' / 未知 '
-            + (peers.length - online.length - offline.length) + ' · 共 ' + peers.length);
-        lines.push('在线路由：直连 ' + direct + ' / 中继 ' + relay
-            + (peerRelay ? ' / Peer Relay ' + peerRelay : '') + ' / 未知 ' + unknown);
-        online.sort(function (a, b) {
-            var aAge = number(a.lastActivityAgo), bAge = number(b.lastActivityAgo);
-            return (aAge === null ? Infinity : aAge) - (bAge === null ? Infinity : bAge) || 0;
-        });
-        online.slice(0, 6).forEach(function (peer) { lines.push(shortPeer(peer, ts, pathKind(peer))); });
-        if (online.length > 6) lines.push('另有 ' + (online.length - 6) + ' 台在线');
-        if (offline.length) lines.push('离线：' + offline.slice(0, 3).map(function (peer) {
-            return label(label(peer.name, 128).split('.')[0], 24) || '未命名设备';
-        }).join('、') + (offline.length > 3 ? '；另有 ' + (offline.length - 3) + ' 台离线' : ''));
-        return lines;
     }
 
     function issue(section, incomplete) {
@@ -607,11 +437,11 @@ function __fetchTraffic(cb){
   }catch(_){ cb("回环流量：暂无数据"); }
 }
 
-var __wgLine=""; var __wgIps=null; var __origDone=$done; var __wgOut=null; var __wgTraffic=""; var __tsStarted=false;
+var __wgLine=""; var __wgIps=null; var __origDone=$done; var __wgOut=null; var __wgTraffic=""; var __wgReady=false; var __pendingDone=null;
 function __wgCb(out){
- if(__tsStarted) return; __tsStarted=true; __wgOut=out;
+ if(__wgOut) return; __wgOut=out;
  var fired=false;
- function go(tline){ if(fired) return; fired=true; __wgTraffic=tline||""; __runTS(); }
+ function go(tline){ if(fired) return; fired=true; __wgTraffic=tline||""; __wgReady=true; if(__pendingDone){ var p=__pendingDone; __pendingDone=null; p(); } }
  setTimeout(function(){ go("回环流量：暂无数据"); },8000);
  __fetchTraffic(go);
 }
@@ -628,9 +458,8 @@ function __runTS(){
   var cleanDup = args.clean_dup === "true";
   var dryRun = args.dry_run === "true";
   var minOfflineHours = Math.max(1, Math.min(720, parseInt(args.min_offline_hours, 10) || 24));
-  function fancy(n) { var m = ["𝟎","𝟏","𝟐","𝟑","𝟒","𝟓","𝟔","𝟕","𝟖","𝟗"]; return String(n).replace(/\d/g, function (d) { return m[Number(d)]; }); }
   var __finished = false;
-  function done(title, lines, color) { if (__finished) return; __finished = true; var now = new Date(); var pad = function (n) { return (n < 10 ? "0" : "") + n; }; var wg = __wgOut || {}; var wgLines = ["", "【WireGuard Loopback】"].concat(String(wg.content || "😅 WG 状态暂不可用").split("\n")); if (__wgTraffic) wgLines.push(__wgTraffic); wgLines.push("更新时间：" + pad(now.getHours()) + ":" + pad(now.getMinutes()) + ":" + pad(now.getSeconds())); $done({ title: title, content: lines.concat(wgLines).join("\n"), style: wg.style || "info", icon: wg.style === "error" ? "exclamationmark.triangle.fill" : "point.3.connected.trianglepath.dotted", "icon-color": wg.style === "error" ? "#FF3B30" : (color || "#007AFF") }); }
+  function done(title, lines, color) { if (__finished) return; if (!__wgReady) { __pendingDone = function () { done(title, lines, color); }; return; } __finished = true; var now = new Date(); var pad = function (n) { return (n < 10 ? "0" : "") + n; }; var wg = __wgOut || {}; var wgLines = ["", "【WireGuard Loopback】"].concat(String(wg.content || "😅 WG 状态暂不可用").split("\n")); if (__wgTraffic) wgLines.push(__wgTraffic); wgLines.push("更新时间：" + pad(now.getHours()) + ":" + pad(now.getMinutes()) + ":" + pad(now.getSeconds())); $done({ title: title, content: lines.concat(wgLines).join("\n"), style: wg.style || "info", icon: wg.style === "error" ? "exclamationmark.triangle.fill" : "point.3.connected.trianglepath.dotted", "icon-color": wg.style === "error" ? "#FF3B30" : (color || "#007AFF") }); }
   setTimeout(function () { done("𝒯𝒶𝒾𝓁𝓈𝒸𝒶𝓁𝑒 𝒲𝒾𝓇𝑒𝒢𝓊𝒶𝓇𝒹 · 异常", ["😅 请求超时", "api.tailscale.com 没响应，检查节点或规则"], "#FF3B30"); }, 20000);
 
   if (!apiKey || apiKey === "tskey-api-xxx" || apiKey.indexOf("{{{") !== -1) {
@@ -711,13 +540,16 @@ function __runTS(){
   }
   var url = "https://api.tailscale.com/api/v2/tailnet/" + encodeURIComponent(tailnet) + "/devices?fields=all";
   function request(auth, cb) {
-    var tried = false;
-    function once(e, r, d) { if (!tried) { tried = true; cb(e, r, d); } }
-    $httpClient.get({ url: url, headers: { Authorization: auth, Accept: "application/json" }, timeout: 6, policy: "DIRECT" }, function (e, r, d) {
+    var doneReq = false, fails = 0, lastErr = null;
+    function settle(e, r, d) {
+      if (doneReq) return;
       var st = r ? Number(r.status || r.statusCode || 0) : 0;
-      if (!e && st !== 0) return once(e, r, d);
-      $httpClient.get({ url: url, headers: { Authorization: auth, Accept: "application/json" }, timeout: 10 }, once);
-    });
+      if (!e && st !== 0) { doneReq = true; cb(e, r, d); return; }
+      lastErr = e || lastErr;
+      if (++fails >= 2) { doneReq = true; cb(lastErr || "请求失败", r, d); }
+    }
+    $httpClient.get({ url: url, headers: { Authorization: auth, Accept: "application/json" }, timeout: 6, policy: "DIRECT" }, settle);
+    $httpClient.get({ url: url, headers: { Authorization: auth, Accept: "application/json" }, timeout: 10 }, settle);
   }
   function handle(error, response, data, retried) {
     var status = response ? Number(response.status || response.statusCode || 0) : 0;
@@ -1011,5 +843,6 @@ function run() {
 
 setTimeout(function(){ __wgCb({ title: "𝒲𝒢 ℒ𝑜𝑜𝓅𝒷𝒶𝒸𝓀 · 异常", content: "😅 读取配置超时", style: "error", icon: "exclamationmark.triangle.fill", "icon-color": "#FF3B30" }); },10000);
 try { run(); } catch (e) { __wgCb({ title: "𝒲𝒢 ℒ𝑜𝑜𝓅𝒷𝒶𝒸𝓀 · 异常", content: "😅 读取配置失败", style: "error", icon: "exclamationmark.triangle.fill", "icon-color": "#FF3B30" }); }
+__runTS();
 
 }
