@@ -486,11 +486,16 @@ function __runTS(){
     setTimeout(function () { once(["", "𝒯𝒶𝒾𝓁𝓈𝒸𝒶𝓁𝑒 参数读取超时"]); }, 12000);
     mcp("get_profile", { variant: "effective" }, function (profile) {
       var text = typeof profile === "string" ? profile : (profile && profile.profile) || "";
-      var m = text.match(/^([^=\n]+?)\s*=\s*tailscale\s*(?:[,;#]|$)/im);
-      if (!m) return once(["", "𝒯𝒶𝒾𝓁𝓈𝒸𝒶𝓁𝑒 参数未找到 Tailscale 策略"]);
-      var policy = m[1].trim();
+      var policies = [], re = /^([^=\n]+?)\s*=\s*tailscale\s*(?:[,;#]|$)/gim, mm;
+      while ((mm = re.exec(text))) policies.push(mm[1].trim());
+      if (!policies.length) return once(["", "𝒯𝒶𝒾𝓁𝓈𝒸𝒶𝓁𝑒 参数未找到 Tailscale 策略"]);
+      (function tryPolicy(idx, fallback) {
+      var policy = policies[idx];
       mcp("get_proxy_runtime_status", { policy: policy }, function (runtime) {
         var ts = runtime && runtime.tailscale;
+        var running = ts && ts.state && ts.state !== "not-started";
+        if (!running && idx + 1 < policies.length) return tryPolicy(idx + 1, fallback || (ts ? { policy: policy, ts: ts } : null));
+        if (!ts && fallback) { policy = fallback.policy; ts = fallback.ts; }
         if (!ts) return once(["", "𝒯𝒶𝒾𝓁𝓈𝒸𝒶𝓁𝑒 参数状态暂不可用"]);
         function lab(v) { return v == null || v === "" ? "—" : String(v); }
         var lines = ["", "【Tailscale 参数】"];
@@ -529,6 +534,7 @@ function __runTS(){
         }
         once(lines);
       });
+      })(0, null);
     });
   }
   var url = "https://api.tailscale.com/api/v2/tailnet/" + encodeURIComponent(tailnet) + "/devices?fields=all";
