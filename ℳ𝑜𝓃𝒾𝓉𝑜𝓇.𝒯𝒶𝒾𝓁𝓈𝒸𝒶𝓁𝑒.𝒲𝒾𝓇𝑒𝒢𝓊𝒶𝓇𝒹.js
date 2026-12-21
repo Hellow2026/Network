@@ -429,7 +429,7 @@ if(__arg.indexOf("panel=memory")!==-1){
         var memMiB = memory === null ? null : memory / 1048576;
         $done({ title: title, content: lines.join('\n'),
             icon: partial || !hasStats ? 'exclamationmark.triangle.fill' : 'speedometer',
-            'icon-color': !hasStats || (memMiB !== null && memMiB >= 45) ? '#FF3B30' : (memMiB !== null && memMiB >= 35) || partial ? '#FFCC00' : '#4A90E2' });
+            'icon-color': !hasStats || (memMiB !== null && memMiB >= 45) ? '#FF3B30' : (memMiB !== null && memMiB >= 35) || partial ? '#FFCC00' : '#34C759' });
     }
 
     call('dump_runtime_data', { type: 'performance' }, true, function (data, error) {
@@ -754,7 +754,7 @@ function __runTS(){
       var online = d.online === true || (isFinite(t) && Date.now() - t < 5 * 60 * 1000);
       return !online && isFinite(t) && Date.now() - t >= minOfflineHours * 3600 * 1000;
     });
-    function finish(foot) { paramsLines(function (extra) { done(title, lines.concat(foot).concat(extra), on.length === 0 ? "#FF3B30" : on.length < all.length ? "#007AFF" : "#34C759"); }); }
+    function finish(foot) { paramsLines(function (extra) { var paramsBad = /读取超时|未找到|暂不可用/.test(extra.join("\n")); done(title, lines.concat(foot).concat(extra), on.length === 0 ? "#FF3B30" : paramsBad ? "#FFCC00" : "#34C759"); }); }
     if ((cleanDup || dryRun) && ghosts.length) {
       var names = ghosts.map(function (d) { return String(d.hostname || d.name || "").split(".")[0]; }).join("、");
       if (dryRun || !cleanDup) { finish(["🧹 可清理重复设备 " + ghosts.length + " 台（预览，未删）：" + names]); }
