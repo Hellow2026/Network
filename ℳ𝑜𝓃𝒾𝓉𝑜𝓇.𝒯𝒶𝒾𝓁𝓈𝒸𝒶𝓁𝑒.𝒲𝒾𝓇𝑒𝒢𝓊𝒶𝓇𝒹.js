@@ -428,7 +428,7 @@ if(__arg.indexOf("panel=memory")!==-1){
         }
         var memMiB = memory === null ? null : memory / 1048576;
         $done({ title: title, content: lines.join('\n'),
-            icon: !hasStats ? 'exclamationmark.triangle.fill' : memMiB !== null && memMiB >= 45 ? 'flame.fill' : 'speedometer',
+            icon: partial || !hasStats ? 'exclamationmark.triangle.fill' : 'speedometer',
             'icon-color': !hasStats || (memMiB !== null && memMiB >= 45) ? '#FF3B30' : (memMiB !== null && memMiB >= 35) || partial ? '#FFCC00' : '#4A90E2' });
     }
 
