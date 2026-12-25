@@ -1,0 +1,17 @@
+#!/system/bin/sh
+# tailscale CLI 入口：tailscaled 二进制同文件兼 CLI（TS_BE_CLI=1）
+MODDIR=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd -P) || exit 1
+SOCKET=/data/adb/ts_ssh_gateway/ts/run/tailscaled.sock
+case "${1:-}" in
+  up|login)
+    sub=$1; shift; has_dns=false; has_nf=false
+    for a in "$@"; do case "$a" in
+      --accept-dns|--accept-dns=*) has_dns=true;;
+      --netfilter-mode|--netfilter-mode=*) has_nf=true;;
+    esac; done
+    "$has_dns" || set -- --accept-dns=false "$@"
+    "$has_nf" || set -- --netfilter-mode=off "$@"
+    set -- "$sub" "$@";;
+esac
+export TS_BE_CLI=1
+exec "$MODDIR/bin/tailscaled" --socket="$SOCKET" "$@"
