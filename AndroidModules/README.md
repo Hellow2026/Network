@@ -10,6 +10,7 @@
 | 模块 | 说明 | 版本 |
 | --- | --- | --- |
 | [SSH TS Proxy](SSH-TS-Proxy/) | Tailscale 尾网 + SSH 服务端合并模块，一个面板管两件事 | v1.0 |
+| [WorkBuddy 网关](WorkBuddy-Gateway/) | 腾讯 CodeBuddy/WorkBuddy 账号转 OpenAI 兼容 API 的安卓网关，带小面板 | v1.0 |
 
 ## 约定
 
