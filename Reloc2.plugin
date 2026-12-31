@@ -1,5 +1,5 @@
 #!name=Reloc定位改写
-#!desc=五域名走所选策略组，安装时策略组选 Reloc定位；防回弹在Loon脚本：存坐标请求触发放行，30秒后切REJECT，不轮询；主配置一个组 Reloc定位=select,Reloc-TS链,REJECT，Reloc-TS链为隐藏组包代理链（脚本切不了链本身）
+#!desc=五域名走所选策略组，安装时策略组选 Reloc定位；防回弹在Loon脚本：存坐标请求触发放行并立刻返回不扣响应，cron每5秒查时间戳，满30秒切REJECT；主配置一个组 Reloc定位=select,Reloc-TS链,REJECT，Reloc-TS链为隐藏组包代理链（脚本切不了链本身）
 #!icon=https://raw.githubusercontent.com/Reukix/Reloc/main/docs/icon.png
 
 [Rule]
@@ -10,5 +10,5 @@ DOMAIN,bluedot.is.autonavi.com,PROXY
 DOMAIN,bluedot.is.autonavi.com.gds.alibabadns.com,PROXY
 
 [Script]
-http-request ^http:\/\/100\.113\.55\.12:8464\/(wloc-settings|reloc-settings)\/save(\?|$) script-path=https://raw.githubusercontent.com/Hellow2026/Network/main/Reloc-Delay.js,tag=Reloc防回弹触发,timeout=10,enable=true
-http-response ^http:\/\/100\.113\.55\.12:8464\/(wloc-settings|reloc-settings)\/save(\?|$) script-path=https://raw.githubusercontent.com/Hellow2026/Network/main/Reloc-Delay.js,tag=Reloc防回弹延时,timeout=60,enable=true
+http-request ^http:\/\/100\.113\.55\.12:8464\/(wloc-settings|reloc-settings)\/(save|clear|delete|remove)(\?|$) script-path=https://raw.githubusercontent.com/Hellow2026/Network/main/Reloc-Delay.js,tag=Reloc防回弹触发,timeout=10,enable=true
+cron "*/5 * * * * *" script-path=https://raw.githubusercontent.com/Hellow2026/Network/main/Reloc-Delay.js,tag=Reloc防回弹延时,timeout=10,enable=true
