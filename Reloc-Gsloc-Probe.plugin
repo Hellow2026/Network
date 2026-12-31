@@ -1,9 +1,0 @@
-#!name=Reloc脚本探针
-#!desc=实验探针：只检测脚本能否看到 gs-loc 请求，计数通知后原样放行，不改写不中断；测试时先关 Reloc防回弹，测完关本插件并开回防回弹
-#!icon=https://raw.githubusercontent.com/Reukix/Reloc/main/docs/icon.png
-
-[Script]
-http-request ^https:\/\/(gs-loc|gs-loc-cn)\.apple\.com\/ script-path=https://raw.githubusercontent.com/Hellow2026/Network/main/Reloc-Gsloc-Probe.js,tag=RelocGslocProbe,timeout=10
-
-[MITM]
-hostname = gs-loc.apple.com, gs-loc-cn.apple.com
