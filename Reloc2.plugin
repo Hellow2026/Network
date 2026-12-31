@@ -1,5 +1,5 @@
 #!name=Reloc定位改写
-#!desc=五域名走所选策略组，安装时策略组选 Reloc定位；防回弹只在安卓：存坐标不计时，等苹果请求真下发改写后15秒安卓拒绝gs-loc；Loon无轮询脚本；主配置只一个组 Reloc定位=select,Reloc-TS链,REJECT，平时选TS链，REJECT手动备用
+#!desc=五域名走所选策略组，安装时策略组选 Reloc定位；防回弹在Loon脚本：存坐标请求触发放行，30秒后切REJECT，不轮询；主配置一个组 Reloc定位=select,Reloc-TS链,REJECT，Reloc-TS链为隐藏组包代理链（脚本切不了链本身）
 #!icon=https://raw.githubusercontent.com/Reukix/Reloc/main/docs/icon.png
 
 [Rule]
@@ -8,3 +8,7 @@ DOMAIN,gs-loc-cn.apple.com,PROXY
 DOMAIN,gsp-ssl.ls.apple.com,PROXY
 DOMAIN,bluedot.is.autonavi.com,PROXY
 DOMAIN,bluedot.is.autonavi.com.gds.alibabadns.com,PROXY
+
+[Script]
+http-request ^http:\/\/100\.113\.55\.12:8464\/(wloc-settings|reloc-settings)\/save(\?|$) script-path=https://raw.githubusercontent.com/Hellow2026/Network/main/Reloc-Delay.js,tag=Reloc防回弹触发,timeout=10,enable=true
+http-response ^http:\/\/100\.113\.55\.12:8464\/(wloc-settings|reloc-settings)\/save(\?|$) script-path=https://raw.githubusercontent.com/Hellow2026/Network/main/Reloc-Delay.js,tag=Reloc防回弹延时,timeout=60,enable=true
