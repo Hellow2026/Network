@@ -1,6 +1,13 @@
 #!name=Reloc定位改写
-#!desc=五域名走所选策略组，安装时策略组选 Reloc定位；开启定位改写后约30秒再开启 Reloc防回弹 稳住，重新定位先关防回弹
+#!desc=五域名走所选策略组，安装时策略组选 Reloc定位；坐标保存30秒后自动防回弹（Loon侧切REJECT+安卓侧拒绝），清坐标或存新坐标自动放行
 #!icon=https://raw.githubusercontent.com/Reukix/Reloc/main/docs/icon.png
+
+
+[Argument]
+reloc_host = input,"100.113.55.12:8464",tag=Reloc选点页地址
+
+[Script]
+cron "*/5 * * * * *" then script("https://raw.githubusercontent.com/Hellow2026/Network/main/Reloc-Delay.js", {${reloc_host}}) with tag="Reloc延时防回弹", timeout=10
 
 [Rule]
 DOMAIN,gs-loc.apple.com,PROXY
