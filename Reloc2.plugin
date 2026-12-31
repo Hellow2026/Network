@@ -1,5 +1,5 @@
 #!name=Reloc定位改写
-#!desc=五域名走所选策略组，安装时策略组选 Reloc定位；坐标保存30秒后自动防回弹（Loon侧切REJECT+安卓侧拒绝），清坐标或存新坐标自动放行；需主配置有 Reloc放行=select,Reloc-TS链 与 Reloc防回弹=select,Reloc放行,REJECT 两组及 gs-loc 两条本地规则指 Reloc防回弹（脚本切不了链成员）
+#!desc=五域名走所选策略组，安装时策略组选 Reloc放行；坐标保存30秒后自动防回弹（Loon侧切REJECT+安卓侧拒绝），清坐标或存新坐标自动放行；主配置只显示一个组 Reloc定位=select,Reloc放行,REJECT，内层 Reloc放行=select,Reloc-TS链,hidden=true 隐藏，gs-loc 两条本地规则指 Reloc定位（脚本切不了链成员，故内层组包链）
 #!icon=https://raw.githubusercontent.com/Reukix/Reloc/main/docs/icon.png
 
 
@@ -7,7 +7,7 @@
 reloc_host = input,"100.113.55.12:8464",tag=Reloc选点页地址
 
 [Script]
-cron "*/5 * * * * *" then script("https://raw.githubusercontent.com/Hellow2026/Network/main/Reloc-Delay.js", {${reloc_host}}) with tag="Reloc延时防回弹", timeout=10
+cron "*/5 * * * * *" then script("https://raw.githubusercontent.com/Hellow2026/Network/main/Reloc-Delay.js?v=20270101-2", {${reloc_host}}) with tag="Reloc延时防回弹", timeout=10
 
 [Rule]
 DOMAIN,gs-loc.apple.com,PROXY
