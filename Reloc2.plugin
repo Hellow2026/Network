@@ -1,4 +1,4 @@
-#!name=Reloc
+#!name=Reloc定位改写
 #!desc=五域名走所选策略组，安装时策略组选 Reloc定位；开启定位改写后约30秒再开启 Reloc防回弹 稳住，重新定位先关防回弹
 #!icon=https://raw.githubusercontent.com/Reukix/Reloc/main/docs/icon.png
 
