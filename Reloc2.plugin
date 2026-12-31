@@ -1,6 +1,9 @@
 #!name=Reloc定位改写
-#!desc=五域名走所选策略组，安装时策略组选 Reloc定位；开启定位改写后约30秒再开启 Reloc防回弹 稳住，重新定位先关防回弹
+#!desc=五域名走所选策略组，安装时策略组选 Reloc定位；开启定位改写后约30秒再开启 Reloc防回弹 稳住，重新定位先关防回弹。内含 gs-loc 脚本探针（只计数通知放行）；恢复原位置在选点网页清坐标，不用关插件
 #!icon=https://raw.githubusercontent.com/Reukix/Reloc/main/docs/icon.png
+
+[Argument]
+reloc_host = input,"",type=string,tag=安卓Reloc地址,desc=填安卓尾网地址加8464端口，如 100.x.x.x:8464；探针脚本查坐标状态用，留空则不查
 
 [Rule]
 DOMAIN,gs-loc.apple.com,PROXY
@@ -8,3 +11,9 @@ DOMAIN,gs-loc-cn.apple.com,PROXY
 DOMAIN,gsp-ssl.ls.apple.com,PROXY
 DOMAIN,bluedot.is.autonavi.com,PROXY
 DOMAIN,bluedot.is.autonavi.com.gds.alibabadns.com,PROXY
+
+[Script]
+request if ${url} ~= /^https:\/\/(gs-loc|gs-loc-cn)\.apple\.com\//i then script("https://raw.githubusercontent.com/Hellow2026/Network/main/Reloc-Gsloc-Probe.js", {${reloc_host}}) with tag="RelocGslocProbe", timeout=10
+
+[MITM]
+hostname = gs-loc.apple.com, gs-loc-cn.apple.com
