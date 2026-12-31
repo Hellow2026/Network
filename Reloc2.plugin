@@ -1,0 +1,10 @@
+#!name=Reloc2 定位改写
+#!desc=五域名走所选策略组，安装时策略组选 Reloc定位；与屏蔽 REJECT 插件二选一，不要同时开
+#!icon=https://raw.githubusercontent.com/Reukix/Reloc/main/docs/icon.png
+
+[Rule]
+DOMAIN,gs-loc.apple.com,PROXY
+DOMAIN,gs-loc-cn.apple.com,PROXY
+DOMAIN,gsp-ssl.ls.apple.com,PROXY
+DOMAIN,bluedot.is.autonavi.com,PROXY
+DOMAIN,bluedot.is.autonavi.com.gds.alibabadns.com,PROXY
