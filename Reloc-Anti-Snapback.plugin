@@ -1,0 +1,7 @@
+#!name=Reloc Anti-Snapback 防回弹
+#!desc=定位改写成功后约30秒再开启防回弹稳住；需要重新定位时先关闭本插件，等改写成功后再开启
+#!icon=https://raw.githubusercontent.com/Reukix/Reloc/main/docs/icon.png
+
+[Rule]
+DOMAIN,gs-loc.apple.com,REJECT
+DOMAIN,gs-loc-cn.apple.com,REJECT
