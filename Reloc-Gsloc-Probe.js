@@ -9,6 +9,6 @@
   try { host = $request.url.split("/")[2] || ""; } catch (e) {}
   var msg = "gs-loc 探针第 " + count + " 次 host=" + host + " method=" + $request.method + " time=" + new Date().toISOString();
   console.log(msg);
-  $notification.post("Reloc脚本探针", "gs-loc 请求被脚本看到", "第 " + count + " 次 " + host);
+  $notification.post("Reloc探针：检测到 gs-loc", "第 " + count + " 次", host + "（只放行，未拦截）");
   $done({});
 })();
