@@ -1,5 +1,5 @@
 #!name=Reloc定位改写
-#!desc=五域名走所选策略组，安装时策略组选 Reloc定位；防回弹手动：Reloc定位组点REJECT开、点Reloc-TS链关，无自动脚本；主配置一个组 Reloc定位=select,Reloc-TS链,REJECT，Reloc-TS链为隐藏组包代理链
+#!desc=定位改写成功后开启Reloc防回弹
 #!icon=https://raw.githubusercontent.com/Reukix/Reloc/main/docs/icon.png
 
 [Rule]
