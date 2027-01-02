@@ -23,7 +23,10 @@
   （ts-find.sh）：按名单挨个找 tailscale（合集优先，其次
   Shellscaled、magisk-tailscaled、KernelSU-Tailscaled、tailmask
   与 PATH/通配路径），找到后须 status 验证能连上正在运行的
-  daemon 才采用，防多装选错；节点名解析、取尾网 IP 绑监听、
+  daemon 才采用。**注意：Tailscale 模块只能装一种**——合集、
+  Shellscaled、magisk-tailscaled 等任选其一，不要同时装多个，
+  多个 tailscaled 同时跑会抢端口、抢状态，自动发现也可能
+  连错实例；节点名解析、取尾网 IP 绑监听、
   面板设备/Serve 记录都走发现结果。找不到尾网时映射总开关
   保持可开，映射卡徽章与设备列表标「尾网未连接」变灰提示；
   此时节点名目标转不过去，字面 IP 的局域网映射仍可用。
