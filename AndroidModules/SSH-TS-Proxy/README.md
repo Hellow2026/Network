@@ -6,7 +6,7 @@
 （Tailscale 尾网）与 VD171
 [VD-dropbear](https://github.com/VD171/VD-dropbear)（SSH 服务端）。
 现行版 SSH 后端为 C supervisor + 打补丁的 Dropbear
-（替代早期 Go 版 sshgw），tailscaled 可选 UPX 压缩以减小体积。
+，tailscaled 可选 UPX 压缩以减小体积。
 
 > 署名：**Muse智造**
 
