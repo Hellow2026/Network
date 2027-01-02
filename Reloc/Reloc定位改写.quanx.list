@@ -1,7 +1,0 @@
-# Reloc定位改写
-# 定位改写成功后开启Reloc防回弹
-host, gs-loc.apple.com, PROXY
-host, gs-loc-cn.apple.com, PROXY
-host, gsp-ssl.ls.apple.com, PROXY
-host, bluedot.is.autonavi.com, PROXY
-host, bluedot.is.autonavi.com.gds.alibabadns.com, PROXY
