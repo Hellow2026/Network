@@ -60,3 +60,5 @@ Loon、Surge、小火箭、Stash、Quantumult X 五种工具各两版：
   `https://raw.githubusercontent.com/Hellow2026/Network/main/Reloc/QuantumultX-Reloc%E5%AE%9A%E4%BD%8D%E6%94%B9%E5%86%99.list`
 - [QuantumultX-Reloc防回弹.list](https://raw.githubusercontent.com/Hellow2026/Network/main/Reloc/QuantumultX-Reloc%E9%98%B2%E5%9B%9E%E5%BC%B9.list)
   `https://raw.githubusercontent.com/Hellow2026/Network/main/Reloc/QuantumultX-Reloc%E9%98%B2%E5%9B%9E%E5%BC%B9.list`
+
+![Reloc2 定位改写流程](images/reloc-flow.png)
