@@ -10,23 +10,29 @@ if ! mkdir "$PLOCK" 2>/dev/null; then
   if [ -z "$_pp" ]; then sleep 1; _pp=$(cat "$PLOCK/pid" 2>/dev/null); fi
   case "$_pp" in ''|*[!0-9]*) _pp="" ;; esac
   _pmt=$(stat -c %Y "$PLOCK" 2>/dev/null || echo 0); _pnow=$(date +%s)
-  if { [ -n "$_pp" ] && timeout 1 grep -qa 'probe-bg' "/proc/$_pp/cmdline" 2>/dev/null; } \
-     && ! { [ "$_pmt" -gt 0 ] && [ $((_pnow - _pmt)) -gt 1800 ]; }; then
+  # 持锁 pid 是探活进程真 pid（独立脚本 $$ 即真 pid）且身份符：活锁不按
+  # 锁龄抢（旧版锁龄>30分钟抢锁，慢轮次会被并发探活覆盖结果）；守护侧
+  # timeout 240 兜底，持锁进程真死后身份校验不过、下面回收
+  if [ -n "$_pp" ] && timeout 1 grep -qa 'probe-bg' "/proc/$_pp/cmdline" 2>/dev/null; then
     exit 0
   fi
   # 空pid且锁龄<=10秒:对方刚抢到还没写pid,不抢锁直接退出
   if [ -z "$_pp" ] && [ "$_pmt" -gt 0 ] && [ $((_pnow - _pmt)) -le 10 ]; then exit 0; fi
-  # stale:持锁进程已死或锁龄>30分钟；mv 原子摘走，防 rm 掉别人刚建的新锁
+  # stale:持锁进程已死/身份不符；mv 原子摘走，防 rm 掉别人刚建的新锁
   if mv "$PLOCK" "$PLOCK.stale.$$" 2>/dev/null; then rm -rf "$PLOCK.stale.$$" 2>/dev/null; fi
   mkdir "$PLOCK" 2>/dev/null || exit 0
 fi
 echo $$ > "$PLOCK/pid" 2>/dev/null
 PLOCK_INO=$(stat -c %i "$PLOCK" 2>/dev/null)
 trap '[ "$(stat -c %i "$PLOCK" 2>/dev/null)" = "$PLOCK_INO" ] && rm -rf "$PLOCK" 2>/dev/null' EXIT
-trap '[ "$(stat -c %i "$PLOCK" 2>/dev/null)" = "$PLOCK_INO" ] && rm -rf "$PLOCK" 2>/dev/null; exit 0' INT TERM
-TS=/data/adb/modules/ts_ssh_gateway/bin/tailscaleTS=/data/adb/modules/ts_ssh_gateway/bin/tailscale
-STATUS=$(timeout 3 "$TS" status 2>/dev/null)
-SELF_IP=$(timeout 3 "$TS" ip -4 2>/dev/null | head -n 1)
+# TERM/INT 非零退出(timeout 杀不误判成功);mksh 前台等待中收信号时 EXIT trap 会改退出码,故先清 EXIT trap
+trap '[ "$(stat -c %i "$PLOCK" 2>/dev/null)" = "$PLOCK_INO" ] && rm -rf "$PLOCK" 2>/dev/null; trap - EXIT INT TERM; exit 130' INT
+trap '[ "$(stat -c %i "$PLOCK" 2>/dev/null)" = "$PLOCK_INO" ] && rm -rf "$PLOCK" 2>/dev/null; trap - EXIT INT TERM; exit 143' TERM
+case "$0" in */*) MODDIR=${0%/*};; *) MODDIR=/data/adb/modules/universal_forward;; esac
+. "$MODDIR/ts-find.sh"
+STATUS=$(uf_ts_status)
+SELF_IP=$(printf '%s\n' "$STATUS" | awk '$NF=="-"{print $1; exit}')
+case "$SELF_IP" in 100.*) ;; *) SELF_IP=$(uf_ts_ip) ;; esac
 case "$SELF_IP" in ''|*[!0-9.]*) SELF_IP="" ;; esac
 NOW=$(date +%s%3N)
 OUT="{"

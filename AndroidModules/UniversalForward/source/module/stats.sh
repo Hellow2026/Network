@@ -32,7 +32,8 @@ done
 echo $$ > "$lock/pid" 2>/dev/null
 lock_ino=$(stat -c %i "$lock" 2>/dev/null)
 trap '[ "$(stat -c %i "$lock" 2>/dev/null)" = "$lock_ino" ] && rm -rf "$lock" 2>/dev/null' EXIT
-trap '[ "$(stat -c %i "$lock" 2>/dev/null)" = "$lock_ino" ] && rm -rf "$lock" 2>/dev/null; exit 0' INT TERM
+trap '[ "$(stat -c %i "$lock" 2>/dev/null)" = "$lock_ino" ] && rm -rf "$lock" 2>/dev/null; trap - EXIT INT TERM; exit 130' INT
+trap '[ "$(stat -c %i "$lock" 2>/dev/null)" = "$lock_ino" ] && rm -rf "$lock" 2>/dev/null; trap - EXIT INT TERM; exit 143' TERM
 get() { v=$(sed -n "s/^$1=//p" "$FILE" 2>/dev/null | head -n 1); case "$v" in ''|*[!0-9]*) v=0;; esac; printf '%s' "$v"; }
 fw_ok=$(get fw_ok); fw_fail=$(get fw_fail)
 sms_ok=$(get sms_ok); sms_fail=$(get sms_fail)

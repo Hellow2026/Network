@@ -1,5 +1,5 @@
 #!/system/bin/sh
-# 每周自动备份：只备通用转发四功能用户配置（映射 mappings.conf + 短信/邮件/定位 sms.conf + 统计），保留最近 1 份
+# 每周自动备份：只备通用转发用户配置（mappings/sms/reflect/webdav.conf + 统计），保留最近 3 份
 case "$0" in */*) MODDIR=${0%/*};; *) MODDIR=.;; esac
 MODDIR=$(cd "$MODDIR" && pwd)
 . "$MODDIR/common.sh"
@@ -48,7 +48,7 @@ do_backup() {
   snap="$STATE/.backup-snap.$$"
   rm -rf "$snap"; mkdir -p "$snap/data/adb/universal_forward/state" || { rm -rf "$snap"; ops "自动备份失败 快照目录创建失败"; return 1; }
   extra=""
-  for p in mappings.conf sms.conf; do
+  for p in mappings.conf sms.conf reflect.conf webdav.conf; do
     if [ -L "$DATA/$p" ]; then rm -rf "$snap"; ops "自动备份失败 配置 $p 是符号链接，已拒绝"; return 1; fi
     if [ -e "$DATA/$p" ]; then
       cp "$DATA/$p" "$snap/data/adb/universal_forward/$p" || { rm -rf "$snap"; ops "自动备份失败 快照复制 $p 失败"; return 1; }
@@ -113,8 +113,9 @@ do_backup() {
     printf '%s\n' "$out" > "$PENDING_FILE"; chmod 600 "$PENDING_FILE" 2>/dev/null
     ops "云端备份失败 ${out##*/} 下小时补传（本地备份不受影响）"
   fi
-  # 自动备份只保留最近 1 份（明文+加密合计）；手动备份（backup- 前缀）不参与、不自动删
-  ls "$GW_DIR"/[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9][0-9][0-9].tar.gz "$GW_DIR"/[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9][0-9][0-9].tar.gz.enc 2>/dev/null | sort -r | tail -n +2 | while read -r f; do
+  # 自动备份保留最近 3 份（明文+加密合计）；手动备份（backup- 前缀）不参与、不自动删。
+  # 只在新备份成功落盘后轮转，现有备份不会被单独清理
+  ls "$GW_DIR"/[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9][0-9][0-9].tar.gz "$GW_DIR"/[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9][0-9][0-9].tar.gz.enc 2>/dev/null | sort -r | tail -n +4 | while read -r f; do
     case "$f" in "$GW_DIR"/[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9][0-9][0-9].tar.gz|"$GW_DIR"/[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9][0-9][0-9].tar.gz.enc) rm -f "$f" && ops "自动删除过时备份 ${f##*/}";; esac
   done
   return 0

@@ -4,6 +4,7 @@
 case "$0" in */*) MODDIR=${0%/*};; *) MODDIR=/data/adb/modules/universal_forward;; esac
 NODE=$1; PORT=$2; FALLBACK=$3; MAPNAME=${4:-未命名映射}; LPORT=$5
 DATA=/data/adb/universal_forward
+. "$MODDIR/ts-find.sh"
 FWDLOG=$DATA/forward.log
 case "$PORT" in ''|*[!0-9]*) exit 1;; esac
 case "$NODE" in ''|*[!A-Za-z0-9._-]*) exit 1;; esac
@@ -34,7 +35,7 @@ if [ -n "$PEER" ]; then
   case "$PEER" in
     127.*) SRC="本机/Serve转入($PEER)" ;;
     100.*)
-      NAME=$(timeout 3 /data/adb/modules/ts_ssh_gateway/bin/tailscale status 2>/dev/null | awk -v ip="$PEER" '$1==ip{print $2; exit}')
+      NAME=$(uf_ts_status | awk -v ip="$PEER" '$1==ip{print $2; exit}')
       case "$NAME" in ''|*[!A-Za-z0-9._-]*) SRC="尾网设备($PEER)";; *) SRC="$NAME($PEER)";; esac ;;
     *) SRC="局域网设备($PEER)" ;;
   esac
@@ -46,10 +47,10 @@ fwlog() { # fwlog <结果>
     tail -n 300 "$FWDLOG" > "$FWDLOG.tmp.$$" && cat "$FWDLOG.tmp.$$" > "$FWDLOG"; rm -f "$FWDLOG.tmp.$$"
   fi
 }
-IP=$(timeout 3 /data/adb/modules/ts_ssh_gateway/bin/tailscale status 2>/dev/null | awk -v n="$NODE" '$2==n{print $1; exit}')
+IP=$(uf_ts_status | awk -v n="$NODE" '$2==n{print $1; exit}')
 case "$IP" in ''|*[!0-9.]*)
   # 目标填主机名（局域网设备名/域名）时走 DNS 解析，IP 变了自动跟随
-  IP=$(ping -c 1 -W 1 "$NODE" 2>/dev/null | sed -n 's/.*(\([0-9][0-9.]*\)).*/\1/p' | head -n 1)
+  IP=$(timeout 3 ping -c 1 -W 1 "$NODE" 2>/dev/null | sed -n 's/.*(\([0-9][0-9.]*\)).*/\1/p' | head -n 1)
   case "$IP" in ''|*[!0-9.]*) IP="" ;; esac ;;
 esac
 [ -n "$IP" ] || IP=$FALLBACK

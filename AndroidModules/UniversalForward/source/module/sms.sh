@@ -142,7 +142,12 @@ send_one_email() { # <idx> <发件人> <正文> <statekey> [sms|loc]：用该账
   while IFS= read -r _se_to; do
     [ -n "$_se_to" ] || continue
     _se_total=$((_se_total+1)); _se_n=$((_se_n+1))
-    if [ -n "$_se_key" ] && done_check "${_se_key}_acct${_se_idx}_r${_se_n}"; then _se_ok=$((_se_ok+1)); continue; fi
+    # done 按收件人标识（小写哈希）不按序号/账号槽位：改顺序、换账号不错位不重发
+    _se_rid="r_h$(uf_hash_id "$(printf '%s' "$_se_to" | tr 'A-Z' 'a-z')")"
+    if [ -n "$_se_key" ] && { done_check "${_se_key}_$_se_rid" || done_check "${_se_key}_acct${_se_idx}_r${_se_n}"; }; then _se_ok=$((_se_ok+1)); continue; fi
+    if [ -n "$_se_key" ] && try_check "${_se_key}_$_se_rid"; then
+      echo " $(date '+%F %T') email RETRY acct=$_se_idx 上次尝试结果未确认，重发可能重复" >>"$_se_log"
+    fi
     _se_attach_args=""
     if [ -n "${LOC_ATTACH:-}" ]; then
       _se_oldifs=$IFS; IFS='
@@ -157,14 +162,20 @@ send_one_email() { # <idx> <发件人> <正文> <statekey> [sms|loc]：用该账
         _se_attach_args="$_se_attach_args -attach $_se_af"
       done
     fi
-    if printf '发件人: %s\n时间: %s\n\n%s\n' "$_se_label" "$(date '+%F %T')" "$_se_body" | \
+    # 发送前标记：mail-tool 无 Message-ID/幂等参数，SMTP 超时（rc=124）时服务端
+    # 可能已收下，重发 at-least-once 可能重复，无法完全消除；try 标记留痕识别
+    [ -n "$_se_key" ] && try_mark "${_se_key}_$_se_rid"
+    printf '发件人: %s\n时间: %s\n\n%s\n' "$_se_label" "$(date '+%F %T')" "$_se_body" | \
       MAIL_TOOL_PASS="$pass" SSL_CERT_DIR=/system/etc/security/cacerts timeout 120 "$MOD/bin/mail-tool" smtp -host "$host" -port "$port" -user "$user" \
-        -from "$from" -to "$_se_to" -subject "$subject" $_se_attach_args >>"$_se_log" 2>&1; then
+        -from "$from" -to "$_se_to" -subject "$subject" $_se_attach_args >>"$_se_log" 2>&1
+    _se_rc=$?
+    if [ "$_se_rc" -eq 0 ]; then
       _se_ok=$((_se_ok+1)); stat_inc "$_se_stat" 1 0
-      [ -n "$_se_key" ] && done_mark "${_se_key}_acct${_se_idx}_r${_se_n}"
+      if [ -n "$_se_key" ]; then done_mark "${_se_key}_$_se_rid"; try_clear "${_se_key}_$_se_rid"; fi
     else
       stat_inc "$_se_stat" 0 1
-      echo " $(date '+%F %T') email FAILED acct=$_se_idx to=$_se_to" >>"$_se_log"
+      echo " $(date '+%F %T') email FAILED acct=$_se_idx to=$_se_to rc=$_se_rc" >>"$_se_log"
+      [ "$_se_rc" -eq 124 ] && echo " $(date '+%F %T') email UNCERTAIN acct=$_se_idx SMTP超时，服务端可能已收到" >>"$_se_log"
     fi
   done <<EOF
 $_se_tos
@@ -310,30 +321,28 @@ LOC_QUEUE=$STATE/loc_queue
 loc_capture_queue() { # <前缀> <lat或空> <lng或空> <标签>：本地前摄拍照入队，成功输出文件名
   mkdir -p "$LOC_QUEUE" 2>/dev/null; chmod 700 "$LOC_QUEUE" 2>/dev/null
   _cq_lock=$STATE/.loc_cam_lock; _cq_wait=0
+  # 锁 pid 写任务真 pid+心跳续期（uf_lock_*，见 common.sh）：拍照+缩小/EXIF
+  # 再久也不按锁龄被抢（旧版 120 秒抢锁会双开摄像头），持锁任务被杀立刻回收。
+  # 身份认 service/sms（守护子壳 cmdline 为 service.sh，独立/测试为 sms.sh）
   while ! mkdir "$_cq_lock" 2>/dev/null; do
-    # stale回收:持锁pid已死,或锁龄>120秒(拍照中途被杀/断电残留不永久失效)
-    _cq_pid=$(cat "$_cq_lock/pid" 2>/dev/null)
-    _cq_mt=$(stat -c %Y "$_cq_lock" 2>/dev/null || echo 0); _cq_now=$(date +%s)
-    case "$_cq_pid" in ''|*[!0-9]*) _cq_pid="" ;; esac
-    if { [ -n "$_cq_pid" ] && ! kill -0 "$_cq_pid" 2>/dev/null; } \
-       || { [ "$_cq_mt" -gt 0 ] && [ $((_cq_now - _cq_mt)) -gt 120 ]; }; then
-      if mv "$_cq_lock" "$_cq_lock.stale.$$" 2>/dev/null; then rm -rf "$_cq_lock.stale.$$" 2>/dev/null; fi
+    if uf_lock_stale "$_cq_lock" '(universal_forward|surge_forward)/(service|sms)[.]sh'; then
+      uf_lock_steal "$_cq_lock"
       continue
     fi
     _cq_wait=$((_cq_wait+1)); [ "$_cq_wait" -gt "${LOC_CAM_WAIT:-40}" ] && { loc_ops "定位拍照跳过 原因=摄像头忙"; return 1; }
     sleep 1
   done
-  echo $$ > "$_cq_lock/pid" 2>/dev/null
+  uf_lock_claim "$_cq_lock"; _cq_lock_ino=$UF_LOCK_INO; _cq_lock_hb=$UF_LOCK_HB_PID
   _cq_name="$1-$(date +%s)-${TASK_ID:-$$}.jpg"; _cq_raw="$STATE/trigger-front.jpg"
   if ! CLASSPATH="$MOD/bin/cam-tool.dex" timeout 60 app_process / CamTool front "$_cq_raw" >>"$DATA/sms.log" 2>&1; then
-    rm -rf "$_cq_lock" 2>/dev/null; return 1; fi
+    uf_lock_release "$_cq_lock" "$_cq_lock_ino" "$_cq_lock_hb"; return 1; fi
   chmod 600 "$_cq_raw" 2>/dev/null
   loc_photo_finish "$_cq_raw" "$LOC_QUEUE/$_cq_name" "$2" "$3"
   chmod 600 "$LOC_QUEUE/$_cq_name" 2>/dev/null
   printf '%s|%s|%s\n' "$(date '+%F %T')" "${2:+$2,$3}" "$4" > "$LOC_QUEUE/$_cq_name.meta"
   chmod 600 "$LOC_QUEUE/$_cq_name.meta" 2>/dev/null
   loc_queue_prune # 入队后 enforce 上限（超限最旧移 failed/）
-  rm -rf "$_cq_lock" 2>/dev/null
+  uf_lock_release "$_cq_lock" "$_cq_lock_ino" "$_cq_lock_hb"
   printf '%s' "$_cq_name"
 }
 loc_acct_target() {
@@ -374,7 +383,7 @@ loc_photo_dest() { # 输出 照片去向短语（bark|sms|email 三种写法由 
 }
 # 照片队列上限/重试：最多留 50 张（超限最旧移 failed/ 不删）、单轮最多发 10 张、
 # 失败退避 60 秒起翻倍封顶 1 小时、累计失败 20 次移 failed/ 不再重试
-LOC_QUEUE_MAX=50; LOC_QUEUE_BATCH=10; LOC_QUEUE_MAXTRY=20
+LOC_QUEUE_MAX=50; LOC_QUEUE_BATCH=10; LOC_QUEUE_MAXTRY=20; LOC_FAILED_MAX=50
 loc_queue_to_failed() { # <jpg路径> <原因>：连同 meta/标记/retry 一起移入 failed/，记日志不静默丢
   mkdir -p "$LOC_QUEUE/failed" 2>/dev/null; chmod 700 "$LOC_QUEUE/failed" 2>/dev/null
   _qf_base=${1##*/}
@@ -383,6 +392,17 @@ loc_queue_to_failed() { # <jpg路径> <原因>：连同 meta/标记/retry 一起
   done
   rm -rf "$1.claim" 2>/dev/null
   loc_ops "定位照片移入failed 文件=$_qf_base 原因=$2"
+  loc_failed_prune
+}
+loc_failed_prune() { # failed/ 上限 LOC_FAILED_MAX 张：超限删最旧（连同 meta/标记/retry），记日志不静默
+  _fp_n=0; for _fp_f in "$LOC_QUEUE/failed"/*.jpg; do [ -f "$_fp_f" ] && _fp_n=$((_fp_n+1)); done
+  while [ "$_fp_n" -gt "$LOC_FAILED_MAX" ]; do
+    _fp_old=$(ls -tr "$LOC_QUEUE/failed"/*.jpg 2>/dev/null | head -n 1)
+    [ -n "$_fp_old" ] || break
+    rm -f "$_fp_old" "$_fp_old.meta" "$_fp_old.emailed" "$_fp_old.dav" "$_fp_old.retry"
+    loc_ops "定位照片failed超上限删除 文件=${_fp_old##*/} 上限${LOC_FAILED_MAX}张"
+    _fp_n=$((_fp_n-1))
+  done
 }
 loc_queue_prune() { # 队列超上限：最旧的移 failed/ 腾位，新照片不因积压被拒
   mkdir -p "$LOC_QUEUE" 2>/dev/null
@@ -394,17 +414,18 @@ loc_queue_prune() { # 队列超上限：最旧的移 failed/ 腾位，新照片�
     _qp_n=$((_qp_n-1))
   done
 }
-loc_queue_claim() { # <jpg路径>：mkdir 原子 claim，防并发 deliver 双发同一张；stale（pid死/龄>30分钟）回收
-  if mkdir "$1.claim" 2>/dev/null; then echo $$ > "$1.claim/pid" 2>/dev/null; return 0; fi
-  _qc_p=$(cat "$1.claim/pid" 2>/dev/null); case "$_qc_p" in ''|*[!0-9]*) _qc_p="" ;; esac
-  _qc_mt=$(stat -c %Y "$1.claim" 2>/dev/null || echo 0); _qc_now=$(date +%s)
-  if [ -n "$_qc_p" ] && kill -0 "$_qc_p" 2>/dev/null && [ "$_qc_mt" -gt 0 ] && [ $((_qc_now - _qc_mt)) -le 1800 ]; then
-    return 1 # 别人正在发这张
+loc_queue_claim() { # <jpg路径>：mkdir 原子 claim，防并发 deliver 双发同一张
+  # claim pid 写任务真 pid+心跳续期（uf_lock_*，见 common.sh）：慢速网盘逐张
+  # 上传再久也不按锁龄被抢双发，持 claim 任务被杀立刻回收不卡队。
+  # 心跳 pid 累进 UF_CLAIM_HB_PIDS，deliver 结束统一停（claim 目录在送达/
+  # 移 failed 时直接删，心跳校验到锁消失也会自退，统一停只是不留尾巴）
+  if mkdir "$1.claim" 2>/dev/null; then
+    uf_lock_claim "$1.claim"; UF_CLAIM_HB_PIDS="${UF_CLAIM_HB_PIDS:-} $UF_LOCK_HB_PID"; return 0
   fi
-  if [ -z "$_qc_p" ] && [ "$_qc_mt" -gt 0 ] && [ $((_qc_now - _qc_mt)) -le 10 ]; then return 1; fi
-  if mv "$1.claim" "$1.claim.stale.$$" 2>/dev/null; then rm -rf "$1.claim.stale.$$" 2>/dev/null; fi
+  uf_lock_stale "$1.claim" '(universal_forward|surge_forward)/(service|sms)[.]sh' || return 1 # 别人正在发这张
+  uf_lock_steal "$1.claim"
   mkdir "$1.claim" 2>/dev/null || return 1
-  echo $$ > "$1.claim/pid" 2>/dev/null; return 0
+  uf_lock_claim "$1.claim"; UF_CLAIM_HB_PIDS="${UF_CLAIM_HB_PIDS:-} $UF_LOCK_HB_PID"; return 0
 }
 loc_queue_retry_bump() { # <jpg路径>：失败计数+1 并写下次重试时间；满上限移 failed/
   _qr_cnt=0; _qr_next=0
@@ -500,20 +521,20 @@ loc_queue_deliver() { # <标签> <邮件正文>：队列照片邮件附件合并
   mkdir -p "$LOC_QUEUE" 2>/dev/null
   # deliver 单实例锁：并发调用（指令/守卫补发/错密）只有一个真发，其余直接返回留队
   _qd_lock="$LOC_QUEUE/.deliver.lock"
+  # 锁 pid 写任务真 pid+心跳续期（uf_lock_*，见 common.sh）：邮件合并发+
+  # 网盘逐张传（单张超时 180 秒、整批可超旧版 30 分钟锁龄）不被抢锁双发，
+  # 持锁任务被杀立刻回收，不再因守护 pid 还活着永不 stale 全队停摆
   if ! mkdir "$_qd_lock" 2>/dev/null; then
-    _qd_p=$(cat "$_qd_lock/pid" 2>/dev/null); case "$_qd_p" in ''|*[!0-9]*) _qd_p="" ;; esac
-    _qd_mt=$(stat -c %Y "$_qd_lock" 2>/dev/null || echo 0); _qd_now=$(date +%s)
-    if [ -n "$_qd_p" ] && kill -0 "$_qd_p" 2>/dev/null && [ "$_qd_mt" -gt 0 ] && [ $((_qd_now - _qd_mt)) -le 1800 ]; then
-      return 1
-    fi
-    if [ -z "$_qd_p" ] && [ "$_qd_mt" -gt 0 ] && [ $((_qd_now - _qd_mt)) -le 10 ]; then return 1; fi
-    if mv "$_qd_lock" "$_qd_lock.stale.$$" 2>/dev/null; then rm -rf "$_qd_lock.stale.$$" 2>/dev/null; fi
+    uf_lock_stale "$_qd_lock" '(universal_forward|surge_forward)/(service|sms)[.]sh' || return 1
+    uf_lock_steal "$_qd_lock"
     mkdir "$_qd_lock" 2>/dev/null || return 1
   fi
-  echo $$ > "$_qd_lock/pid" 2>/dev/null
-  _qd_lock_ino=$(stat -c %i "$_qd_lock" 2>/dev/null)
+  uf_lock_claim "$_qd_lock"; _qd_lock_ino=$UF_LOCK_INO; _qd_lock_hb=$UF_LOCK_HB_PID
+  UF_CLAIM_HB_PIDS=""
   _loc_queue_deliver_inner "$1" "$2"; _qd_rc=$?
-  [ "$(stat -c %i "$_qd_lock" 2>/dev/null)" = "$_qd_lock_ino" ] && rm -rf "$_qd_lock" 2>/dev/null
+  for _qd_hb in $UF_CLAIM_HB_PIDS; do kill "$_qd_hb" 2>/dev/null; done
+  UF_CLAIM_HB_PIDS=""
+  uf_lock_release "$_qd_lock" "$_qd_lock_ino" "$_qd_lock_hb"
   return $_qd_rc
 }
 loc_gcj() { # <lat> <lng> WGS84 转 GCJ02，输出 glng,glat（境外不转换）
@@ -707,7 +728,14 @@ loc_send_quick() { # <statekey>：Bark+短信抢速度先发精简坐标（邮�
       case "$_sq_digits" in ''|*[!0-9]*) continue ;; esac
       [ "${#_sq_digits}" -ge 5 ] && [ "${#_sq_digits}" -le 20 ] || continue
       _sq_tried=1
-      if loc_sms_send "$_sq_num" "$_lh_sms" >>"$LOCLOG" 2>&1; then _sq_ok=1; _lh_ok=1; stat_inc loc 1 0; else _sq_fail=1; stat_inc loc 0 1; fi
+      # 短信回传按号码标识记 done/try：loc_handle 中途被杀重跑时已发号码不重发
+      _sq_rid="sms_h$(uf_hash_id "$_sq_num")"
+      if [ -n "$_sq_key" ] && done_check "${_sq_key}_$_sq_rid"; then _sq_ok=1; _lh_ok=1; continue; fi
+      [ -n "$_sq_key" ] && try_mark "${_sq_key}_$_sq_rid"
+      if loc_sms_send "$_sq_num" "$_lh_sms" >>"$LOCLOG" 2>&1; then
+        _sq_ok=1; _lh_ok=1; stat_inc loc 1 0
+        if [ -n "$_sq_key" ]; then done_mark "${_sq_key}_$_sq_rid"; try_clear "${_sq_key}_$_sq_rid"; fi
+      else _sq_fail=1; stat_inc loc 0 1; fi
     done
     [ "$_sq_ok" = "1" ] && _lh_way="${_lh_way:+$_lh_way+}短信"
     [ "$_sq_fail" = "1" ] && _lh_way="${_lh_way:+$_lh_way+}短信失败"
@@ -746,7 +774,7 @@ loc_repeat_schedule() { # <idx>：按第 idx 个间隔排下次重发（走完�
 loc_ring() { # 响铃+闪光（勾选才闪，昼夜都闪）+振动（勾选才振）；响铃盖过静音在 LocTool 写死
   _lr_vib=novib; [ "$(conf_get loc_vibrate)" = "1" ] && _lr_vib=vib
   _lr_flash=noflash; loc_flash_on && _lr_flash=flash
-  ( CLASSPATH="$MOD/bin/loc-tool.dex" app_process / LocTool alarm 30 "$_lr_vib" "$_lr_flash" >>"$DATA/sms.log" 2>&1 & )
+  ( CLASSPATH="$MOD/bin/loc-tool.dex" timeout 45 app_process / LocTool alarm 30 "$_lr_vib" "$_lr_flash" >>"$DATA/sms.log" 2>&1 & )
   _lh_ok=1; _lh_way="${_lh_way:+$_lh_way+}响铃"
 }
 loc_handle() { # <id>：命中指令逐条执行（共用暗号一起生效）；响铃不勾收到即发时等下一条暗号
@@ -781,16 +809,20 @@ loc_handle() { # <id>：命中指令逐条执行（共用暗号一起生效）�
     else _lh_way="${_lh_way:+$_lh_way+}响铃待下一条"; _lh_ok=1; fi
   fi
   _lh_way="${_lh_way:+$_lh_way+}锁定" # 任意指令触发自动锁定（loc_arm+守卫），无单独锁定指令
+  # 先原子推进基线再清 done/记历史：中途被杀也不会重跑整条暗号全通道重发；
+  # 崩在清标记前只留孤儿标记（done_gc 清），崩在记历史前只少一条历史记录
+  write_last "$_lh_id"
   done_clear "loc$_lh_id"
   loc_history "$_lh_ok" "$_lh_way"
   loc_ops "定位指令完成 通道=$_lh_way"
-  write_last "$_lh_id"
 }
 loc_resend() { # <标签>：重复发送/低电量，只发文字坐标不拍照
   _lh_ok=0; _lh_way=""; _lh_photo=0
   loc_fetch; loc_build_bodies
-  loc_send_quick "locr$(date +%s)"
-  if [ "$(conf_get loc_email)" = "1" ] && MAIL_ONLY_ACCT="$(conf_get loc_email_acct)" MAIL_TO_OVERRIDE="$(conf_get loc_email_to)" send_email "位置" "$_lh_email" "locr$(date +%s)" loc; then _lh_ok=1; _lh_way="${_lh_way:+$_lh_way+}邮箱"; fi
+  _lr_key="locr$(date +%s)"
+  loc_send_quick "$_lr_key"
+  if [ "$(conf_get loc_email)" = "1" ] && MAIL_ONLY_ACCT="$(conf_get loc_email_acct)" MAIL_TO_OVERRIDE="$(conf_get loc_email_to)" send_email "位置" "$_lh_email" "$_lr_key" loc; then _lh_ok=1; _lh_way="${_lh_way:+$_lh_way+}邮箱"; fi
+  done_clear "$_lr_key"
   loc_history "$_lh_ok" "$1:$_lh_way"
   loc_ops "定位转发$1 通道=$_lh_way"
 }
@@ -966,7 +998,9 @@ shutdown_guard() { # <守护pid>;locguard.pid由启动方用$!写(子壳$$是父
     _sg_fifo="$STATE/.shutdown_fifo.$$-$(date +%s)"
     rm -f "$_sg_fifo" 2>/dev/null
     if ! mkfifo "$_sg_fifo" 2>/dev/null; then sleep 5; continue; fi
-    logcat -b main,system -T 1 -v brief -e 'ShutdownThread|ACTION_SHUTDOWN|showGlobalActions|GlobalActionsDialog|[Pp]ower.?[Mm]enu|long.?press.*[Pp]ower|[Pp]ower key.*long|reportFailedPatternAttempt|reportFailedUnlockAttempt' > "$_sg_fifo" 2>/dev/null &
+    # -T 取当前时刻:只跟新日志。旧 -T 1 会重放最后一行匹配日志,guard 重启后
+    # 重复触发关机/错密拍照(30秒冷却挡不住重启间隔)
+    logcat -b main,system -T "$(date '+%m-%d %H:%M:%S.000')" -v brief -e 'ShutdownThread|ACTION_SHUTDOWN|showGlobalActions|GlobalActionsDialog|[Pp]ower.?[Mm]enu|long.?press.*[Pp]ower|[Pp]ower key.*long|reportFailedPatternAttempt|reportFailedUnlockAttempt' > "$_sg_fifo" 2>/dev/null &
     _sg_logcat=$!
     ( trap - TERM INT EXIT
       while IFS= read -r _sg_line; do
@@ -1078,13 +1112,21 @@ process_sms_id() {
     fetch_sms "$_ps_id"; _ps_rc=$?
     [ "$_ps_rc" -ne 2 ] && break
     if [ "$_ps_try" -ge 3 ]; then
-      echo " $(date '+%F %T') query FAILED id=$_ps_id skipped after 3 tries" >>"$DATA/sms.log"
-      ops "短信查询失败跳过 id=$_ps_id 原因=content查询失败重试3次"
-      write_last "$_ps_id"
-      return 0
+      # 查询失败绝不推进基线（推进=永久漏转发）：保序停本轮，下轮重试同一条；
+      # 连续轮数计数，ops 只在第1轮和每30轮记，防日志刷屏
+      _qff="$STATE/sms_query_fail"; _qprev=$(cat "$_qff" 2>/dev/null); _qcnt=1
+      case "$_qprev" in "$_ps_id":*) _qcnt=$(( ${_qprev#*:} + 1 )) ;; esac
+      case "$_qcnt" in ''|*[!0-9]*) _qcnt=1 ;; esac
+      printf '%s:%s\n' "$_ps_id" "$_qcnt" > "$_qff"
+      echo " $(date '+%F %T') query FAILED id=$_ps_id after 3 tries, baseline NOT advanced round=$_qcnt" >>"$DATA/sms.log"
+      if [ "$_qcnt" = "1" ] || [ $((_qcnt % 30)) -eq 0 ]; then
+        ops "短信查询失败待重试 id=$_ps_id 第${_qcnt}轮 基线不推进"
+      fi
+      return 1
     fi
     retry_sleep "$_ps_try"; _ps_try=$((_ps_try+1))
   done
+  rm -f "$STATE/sms_query_fail"
   if [ "$_ps_rc" = "1" ]; then write_last "$_ps_id"; return 0; fi
   # 积压时效：超过 24 小时的旧短信不回放（含旧暗号不触发定位），直接推进基线
   # 注意：安卓 mksh 算术是 32 位，毫秒时间戳直接 /1000 会溢出成大正数，
@@ -1159,9 +1201,11 @@ process_sms_id() {
      || { [ "$_ps_email" = "1" ] && [ "$_ps_em_done" = "1" ]; }; then mark_sent_sms "$_ps_id"; fi
   if { [ "$_ps_webhook" != "1" ] || [ "$_ps_wh_done" = "1" ]; } \
      && { [ "$_ps_email" != "1" ] || [ "$_ps_em_done" = "1" ]; }; then
+    # 先推进基线再清标记：中途被杀不重跑重发（孤儿标记 done_gc 清）
+    write_last "$_ps_id"
     rm -f "$STATE/sms_send_fail"
     done_clear "$_ps_key"
-    write_last "$_ps_id"; return 0
+    return 0
   fi
   # 发送失败不推进基线：保留 done 标记下轮只重试失败通道；同一 id 连续失败满 10 轮才跳过
   _sff="$STATE/sms_send_fail"; _prev=$(cat "$_sff" 2>/dev/null); _cnt=1
@@ -1169,8 +1213,9 @@ process_sms_id() {
   case "$_cnt" in ''|*[!0-9]*) _cnt=1 ;; esac
   if [ "$_cnt" -ge 10 ]; then
     ops "短信转发跳过 id=$_ps_id 原因=连续10轮发送失败"
+    write_last "$_ps_id"
     rm -f "$_sff"; done_clear "$_ps_key"
-    write_last "$_ps_id"; return 0
+    return 0
   fi
   printf '%s:%s\n' "$_ps_id" "$_cnt" > "$_sff"
   ops "短信转发待重试 id=$_ps_id 第${_cnt}轮失败 基线不推进"
@@ -1199,7 +1244,7 @@ sms_init() { # 配置缺失补默认+短信基线(守护与独立运行共用)
   return 1
 }
 sms_tick() { # 单次短信检查(守护每5秒调,loopn由调用方递增);处理逻辑与原主循环一致
-  [ $((loopn % 720)) -eq 0 ] && { trim_log "$DATA/sms.log"; trim_log "$DATA/mail.log"; trim_log "$DATA/forward.log"; }
+  [ $((loopn % 720)) -eq 0 ] && { trim_log "$DATA/sms.log"; trim_log "$DATA/mail.log"; trim_log "$DATA/forward.log"; done_gc; }
   webhook_on=0
   if [ "$(conf_get enabled)" = "1" ] || chan_any bark; then webhook_on=1; fi
   email_on=0
@@ -1214,7 +1259,15 @@ sms_tick() { # 单次短信检查(守护每5秒调,loopn由调用方递增);处�
   cur=$(latest_id)
   [ -n "$cur" ] || return 0
   last=$(cat "$LAST" 2>/dev/null)
-  case "$last" in ''|*[!0-9]*) last=0 ;; esac
+  case "$last" in
+    ''|*[!0-9]*)
+      # 基线文件损坏（空/非数字）：绝不按 0 回放最近20条（旧暗号会误触发）；
+      # 损坏文件改名保留待人工核对，基线推进到当前最新只处理新短信，ops 告警
+      cp "$LAST" "$LAST.corrupt.$(date +%Y%m%d-%H%M%S)" 2>/dev/null
+      ops "短信基线损坏已重置 cur=$cur 损坏文件已保留待人工核对 不回放历史"
+      echo " $(date '+%F %T') sms baseline CORRUPT, reset to cur=$cur, no replay" >>"$DATA/sms.log"
+      write_last "$cur"; return 0 ;;
+  esac
   if [ "$cur" -lt "$last" ]; then
     ops "短信基线重置 id回退 cur=$cur last=$last"
     write_last "$cur"; return 0

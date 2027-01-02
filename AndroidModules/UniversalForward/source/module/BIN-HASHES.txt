@@ -1,6 +1,6 @@
-bin/net-mux 108968 35023011fa11080a3d93ff69b4a56dc65595866011b60e306fa1fbcd1cd5061c
-bin/rev-proxy 242916 cee6374319fdb109bc462ee8e39a4a90cd56a632d6998ab0a19af5c9ccabf771
+bin/net-mux 112416 585edd30ac61726688156c74909d7bb9659c6c921043f4191b37e690a0c2d4e7 (tailscale CLI auto-discovery, 2027-01-02)
+bin/rev-proxy 245028 e44267a060deea8199290a5a1223da6acf0d0b8ea4d740b803e76809e514351a (tailscale CLI auto-discovery, 2027-01-02)
 bin/mail-tool 244908 37b0b99b34fe515210b4f10b7afac494c939d2e85aead6bc25dd0682199b449d
-bin/reloc2 2067464 3605a543bb7a32f83198e98f17af308732311195ecabc5dbafffef4f3c8fc381
+bin/reloc2 1991924 4f3d94c5aad8c820ee1c3295b87a517e75442ab5012dffd6950e4d11fc736477 (speedtest v2 CONNECT local response, UPX)
 bin/loc-tool.dex 22132 a2af330d50f270b76ff7a958a429da797d3ed3e3f3a259acc02bdbc54cee574c (rebuilt 2027-01-01 from fix-v40 LocTool.java, NOT_EXPORTED + duplicate-SMS SMS_UNKNOWN included; real-device receipt/duplicate-SMS send not verified)
 bin/cam-tool.dex 11588 791da42d9c13d7ca1f3e73e69b00cb04ded1144b4acaf71e8a155511909f40d6

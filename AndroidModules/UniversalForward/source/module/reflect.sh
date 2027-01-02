@@ -11,6 +11,9 @@
 #   reflect_self_ip=         本机尾网 IP，空=自动取 tailscale ip -4
 #   reflect_card=1           面板卡片开关，0=删卡并关反射（右上角加号可加回）
 # 用法：reflect.sh [apply|status]；service.sh 守护每 30 秒 apply，幂等。
+# apply 持 uf_lock 串行锁（防守护 30 秒 apply 与面板手动 apply 并发改规则/state）；
+# iptables 插入/复验失败不写 applied state 且 exit 非零（新参数半套规则回滚）；
+# 关闭（enabled=0/card=0）时 apply 不探活对端，只按 applied state 精确删规则。
 ARG=${1:-apply}
 case "$0" in */*) MODDIR=${0%/*};; *) MODDIR=.;; esac
 MODDIR=$(cd "$MODDIR" && pwd)
@@ -20,6 +23,11 @@ MAPCONF="$DATA/mappings.conf"
 STATE="$DATA/state/reflect.applied"
 AUTO_STATE="$DATA/state/reflect.auto"
 mkdir -p "$DATA/state" 2>/dev/null
+# 复用 common.sh 的 uf_lock_* 任务锁原语（只用锁函数，不用其配置/推送逻辑）；
+# 先钉死 DATA/MOD 再 source，source 后重定义 CONF/STATE 为反射自己的文件
+UNIVERSAL_FORWARD_DATA=$DATA; UNIVERSAL_FORWARD_MOD=$MODDIR
+[ -f "$MODDIR/common.sh" ] && . "$MODDIR/common.sh"
+CONF="$DATA/reflect.conf"; STATE="$DATA/state/reflect.applied"
 if [ ! -f "$CONF" ]; then
   cat > "$CONF" <<'EOF'
 # 尾网反射配置：空值=自动发现，面板保存或守护 30 秒内生效
@@ -48,17 +56,40 @@ PEER=$(conf_val reflect_peer_ip)
 PEER_NAME=$(conf_val reflect_peer_name)
 SELF=$(conf_val reflect_self_ip)
 case "$PEER_NAME" in *[!A-Za-z0-9._-]*) PEER_NAME="";; esac
-# tailscale 命令发现：合集模块路径优先，其次 PATH/各模块 bin
-TS=""
-for _c in /data/adb/modules/ts_ssh_gateway/bin/tailscale "$(command -v tailscale 2>/dev/null)" /data/adb/modules/*/bin/tailscale; do
-  [ -n "$_c" ] && [ -x "$_c" ] && { TS=$_c; break; }
-done
-is_ipv4 "$SELF" || { [ -n "$TS" ] && SELF=$(timeout 3 "$TS" ip -4 2>/dev/null | head -n 1); }
+APPLY_DISABLED=0
+[ "$ARG" = "apply" ] && [ "$ENABLED" = "0" ] && APPLY_DISABLED=1
+# apply 串行锁（status 只读不加锁）：等锁最多 15 秒，超时 exit 3 不并发改规则；
+# 持锁进程被杀时 uf_lock_stale 靠 pid 已死/心跳停滞回收，不会永久卡住
+REFLECT_LOCK="$DATA/state/.reflect.lock"; REFLECT_LOCK_INO=""; REFLECT_LOCK_HB=""
+reflect_unlock() {
+  [ -n "$REFLECT_LOCK_INO" ] && uf_lock_release "$REFLECT_LOCK" "$REFLECT_LOCK_INO" "$REFLECT_LOCK_HB"
+  REFLECT_LOCK_INO=""
+}
+if [ "$ARG" = "apply" ]; then
+  _waited=0
+  while ! mkdir "$REFLECT_LOCK" 2>/dev/null; do
+    if uf_lock_stale "$REFLECT_LOCK" 'reflect[.]sh'; then uf_lock_steal "$REFLECT_LOCK"; continue; fi
+    [ "$_waited" -ge 15 ] && { echo "reflect busy: 另一 apply 进行中，本轮跳过" >&2; exit 3; }
+    sleep 1; _waited=$((_waited+1))
+  done
+  uf_lock_claim "$REFLECT_LOCK"; REFLECT_LOCK_INO=$UF_LOCK_INO; REFLECT_LOCK_HB=$UF_LOCK_HB_PID
+  trap '_rc=$?; reflect_unlock; exit $_rc' EXIT
+  trap 'reflect_unlock; trap - EXIT INT TERM; exit 130' INT
+  trap 'reflect_unlock; trap - EXIT INT TERM; exit 143' TERM
+fi
+# tailscale 命令发现：ts-find.sh 统一自动发现+status 验证（合集优先，Shellscaled/独立模块其次）；
+# 关闭时不探活：只 source 定义函数，不调 discover/status/ip，只按 applied state 删规则。
+# uf_ts_discover 必须主壳直接调（$() 子壳里 UF_TS_BIN 传不回来，TS 会恒空致通告路由被跳过）
+. "$MODDIR/ts-find.sh"
+TS=""; TS_STATUS=""
+if [ "$APPLY_DISABLED" != "1" ]; then
+  uf_ts_discover; TS=$UF_TS_BIN; TS_STATUS=$UF_TS_STATUS
+fi
+is_ipv4 "$SELF" || SELF=$(printf '%s\n' "$TS_STATUS" | awk '$NF=="-"{print $1; exit}')
+is_ipv4 "$SELF" || { [ "$APPLY_DISABLED" != "1" ] && SELF=$(uf_ts_ip); }
 is_ipv4 "$SELF" || SELF=$(ip -4 addr show tailscale0 2>/dev/null | awk '/inet /{sub(/\/.*/,"",$2);print $2;exit}')
 is_ipv4 "$SELF" || SELF=""
-# 尾网状态只取一次（短超时），在线判断与名字/IP 互查共用
-TS_STATUS=""
-[ -n "$TS" ] && TS_STATUS=$(timeout 3 "$TS" status 2>/dev/null)
+# 尾网状态只取一次（上面 discover 已取），在线判断与名字/IP 互查共用
 ts_line_name() { printf '%s\n' "$TS_STATUS" | awk -v n="$1" '$2 == n {print; exit}'; }
 ts_line_ip() { printf '%s\n' "$TS_STATUS" | awk -v n="$1" '$1 == n {print; exit}'; }
 line_online() { [ -n "$1" ] && ! printf '%s' "$1" | grep -q 'offline'; }
@@ -74,6 +105,7 @@ for _c in /data/adb/ksu/bin/busybox "$(command -v busybox 2>/dev/null)"; do
 done
 [ -n "$NC" ] || NC=$(command -v nc 2>/dev/null)
 probe_tcp() { # $1=IP $2=端口；短探 1 秒，映射接口应答才算通
+  [ "$APPLY_DISABLED" = "1" ] && return 1 # 关闭时绝不探活对端
   is_ipv4 "$1" || return 1
   case "$2" in ''|*[!0-9]*) return 1;; esac
   [ -n "$NC" ] || return 1
@@ -83,7 +115,13 @@ probe_tcp() { # $1=IP $2=端口；短探 1 秒，映射接口应答才算通
 # 离线的 Surge 也会被选上且盖掉手选的 Loon，现整段替换。
 PEER_SRC=""; PEER_ONLINE=""; PEER_PROBE="skip"
 CONF_PEER_IP=$PEER; CONF_PEER_NAME=$PEER_NAME
-if is_ipv4 "$CONF_PEER_IP"; then
+if [ "$APPLY_DISABLED" = "1" ]; then
+  # 关闭：不发现不探活，目标只取手填 IP（自动发现的靠 applied state 清理）
+  if is_ipv4 "$CONF_PEER_IP"; then PEER=$CONF_PEER_IP; else PEER=""; fi
+  PEER_SRC="manual"; PEER_ONLINE=""
+  is_ipv4 "$SELF" || SELF=$(awk '{print $3}' "$STATE" 2>/dev/null)
+  is_ipv4 "$SELF" || SELF=""
+elif is_ipv4 "$CONF_PEER_IP"; then
   PEER=$CONF_PEER_IP; PEER_SRC="manual"
   _line=$(ts_line_ip "$PEER")
   [ -n "$PEER_NAME" ] || PEER_NAME=$(printf '%s' "$_line" | awk '{print $2}')
@@ -194,33 +232,48 @@ else
 fi
 is_ipv4 "$PEER" || PEER=""
 
-del_rules() { # $1=peer $2=virt $3=self；删全部重复
+del_rules() { # $1=peer $2=virt $3=self；删全部重复，返回非零=没删干净/无法确认
+  # 只按完整精确规格删（-i tailscale0 + 源/目的/目标全等）：不误删他人规则；
+  # 本机 iptables 无 comment match，规格与他人完全相同的规则无法区分（残留风险）
   is_ipv4 "$1" && is_ipv4 "$2" || return 0
-  while timeout 3 timeout 3 iptables -t nat -C PREROUTING -i tailscale0 -s "$1" -d "$2" -j DNAT --to-destination "$1" 2>/dev/null; do
-    iptables -t nat -D PREROUTING -i tailscale0 -s "$1" -d "$2" -j DNAT --to-destination "$1" 2>/dev/null || break
+  _dr_fail=0
+  while timeout 3 iptables -t nat -C PREROUTING -i tailscale0 -s "$1" -d "$2" -j DNAT --to-destination "$1" 2>/dev/null; do
+    timeout 3 iptables -t nat -D PREROUTING -i tailscale0 -s "$1" -d "$2" -j DNAT --to-destination "$1" 2>/dev/null || { _dr_fail=1; break; }
   done
-  while timeout 3 timeout 3 iptables -C FORWARD -i tailscale0 -o tailscale0 -s "$1" -d "$1" -j ACCEPT 2>/dev/null; do
-    iptables -D FORWARD -i tailscale0 -o tailscale0 -s "$1" -d "$1" -j ACCEPT 2>/dev/null || break
+  while timeout 3 iptables -C FORWARD -i tailscale0 -o tailscale0 -s "$1" -d "$1" -j ACCEPT 2>/dev/null; do
+    timeout 3 iptables -D FORWARD -i tailscale0 -o tailscale0 -s "$1" -d "$1" -j ACCEPT 2>/dev/null || { _dr_fail=1; break; }
   done
   if is_ipv4 "$3"; then
-    while timeout 3 timeout 3 iptables -t nat -C POSTROUTING -o tailscale0 -s "$1" -d "$1" -j SNAT --to-source "$3" 2>/dev/null; do
-      iptables -t nat -D POSTROUTING -o tailscale0 -s "$1" -d "$1" -j SNAT --to-source "$3" 2>/dev/null || break
+    while timeout 3 iptables -t nat -C POSTROUTING -o tailscale0 -s "$1" -d "$1" -j SNAT --to-source "$3" 2>/dev/null; do
+      timeout 3 iptables -t nat -D POSTROUTING -o tailscale0 -s "$1" -d "$1" -j SNAT --to-source "$3" 2>/dev/null || { _dr_fail=1; break; }
     done
   fi
+  # 复验：仍查得到=没删干净，报失败（调用方保留 applied state 下轮重试，不留无主残留）
+  timeout 3 iptables -t nat -C PREROUTING -i tailscale0 -s "$1" -d "$2" -j DNAT --to-destination "$1" 2>/dev/null && _dr_fail=1
+  timeout 3 iptables -C FORWARD -i tailscale0 -o tailscale0 -s "$1" -d "$1" -j ACCEPT 2>/dev/null && _dr_fail=1
+  if is_ipv4 "$3"; then
+    timeout 3 iptables -t nat -C POSTROUTING -o tailscale0 -s "$1" -d "$1" -j SNAT --to-source "$3" 2>/dev/null && _dr_fail=1
+  fi
+  [ "$_dr_fail" = "0" ]
 }
-dedupe_rules() { # 保留一条，删重复（不重置保留条计数）
-  _n=$(timeout 3 iptables -t nat -S PREROUTING 2>/dev/null | grep -c "^-A PREROUTING -s $PEER/32 -d $VIRT/32 -i tailscale0 -j DNAT --to-destination $PEER\$")
-  while [ "${_n:-0}" -gt 1 ]; do timeout 3 iptables -t nat -D PREROUTING -i tailscale0 -s "$PEER" -d "$VIRT" -j DNAT --to-destination "$PEER" 2>/dev/null || break; _n=$((_n-1)); done
-  _n=$(timeout 3 iptables -S FORWARD 2>/dev/null | grep -c "^-A FORWARD -s $PEER/32 -d $PEER/32 -i tailscale0 -o tailscale0 -j ACCEPT\$")
-  while [ "${_n:-0}" -gt 1 ]; do timeout 3 iptables -D FORWARD -i tailscale0 -o tailscale0 -s "$PEER" -d "$PEER" -j ACCEPT 2>/dev/null || break; _n=$((_n-1)); done
-  _n=$(timeout 3 iptables -t nat -S POSTROUTING 2>/dev/null | grep -c "^-A POSTROUTING -s $PEER/32 -d $PEER/32 -o tailscale0 -j SNAT --to-source $SELF\$")
-  while [ "${_n:-0}" -gt 1 ]; do timeout 3 iptables -t nat -D POSTROUTING -o tailscale0 -s "$PEER" -d "$PEER" -j SNAT --to-source "$SELF" 2>/dev/null || break; _n=$((_n-1)); done
+dedupe_rules() { # 保留一条，删重复（不重置保留条计数）；删失败返回非零
+  _dd_fail=0
+  _peer_re=$(printf '%s' "$PEER" | sed 's/\./\\./g')
+  _virt_re=$(printf '%s' "$VIRT" | sed 's/\./\\./g')
+  _self_re=$(printf '%s' "$SELF" | sed 's/\./\\./g')
+  _n=$(timeout 3 iptables -t nat -S PREROUTING 2>/dev/null | grep -c "^-A PREROUTING -s $_peer_re/32 -d $_virt_re/32 -i tailscale0 -j DNAT --to-destination $_peer_re\$")
+  while [ "${_n:-0}" -gt 1 ]; do timeout 3 iptables -t nat -D PREROUTING -i tailscale0 -s "$PEER" -d "$VIRT" -j DNAT --to-destination "$PEER" 2>/dev/null || { _dd_fail=1; break; }; _n=$((_n-1)); done
+  _n=$(timeout 3 iptables -S FORWARD 2>/dev/null | grep -c "^-A FORWARD -s $_peer_re/32 -d $_peer_re/32 -i tailscale0 -o tailscale0 -j ACCEPT\$")
+  while [ "${_n:-0}" -gt 1 ]; do timeout 3 iptables -D FORWARD -i tailscale0 -o tailscale0 -s "$PEER" -d "$PEER" -j ACCEPT 2>/dev/null || { _dd_fail=1; break; }; _n=$((_n-1)); done
+  _n=$(timeout 3 iptables -t nat -S POSTROUTING 2>/dev/null | grep -c "^-A POSTROUTING -s $_peer_re/32 -d $_peer_re/32 -o tailscale0 -j SNAT --to-source $_self_re\$")
+  while [ "${_n:-0}" -gt 1 ]; do timeout 3 iptables -t nat -D POSTROUTING -o tailscale0 -s "$PEER" -d "$PEER" -j SNAT --to-source "$SELF" 2>/dev/null || { _dd_fail=1; break; }; _n=$((_n-1)); done
+  [ "$_dd_fail" = "0" ]
 }
 ROUTES_OK=0; ROUTES_NOW=""
 routes_now() { # 结果写全局 ROUTES_NOW（逗号分隔，不用 $() 子壳否则 ROUTES_OK 传不回来）；解析失败 ROUTES_OK=0，调用方必须不动路由
   ROUTES_OK=0; ROUTES_NOW=""
   [ -n "$TS" ] || return 0
-  _prefs=$(timeout 5 "$TS" debug prefs 2>/dev/null) || return 0
+  _prefs=$(UF_TS_TIMEOUT=5 uf_ts_run debug prefs) || return 0
   # prefs 里没有 AdvertiseRoutes 字段=解析失败（格式变了/输出残缺），不当成"无路由"
   case "$_prefs" in *'"AdvertiseRoutes"'*) ;; *) return 0 ;; esac
   ROUTES_OK=1
@@ -228,20 +281,21 @@ routes_now() { # 结果写全局 ROUTES_NOW（逗号分隔，不用 $() 子壳�
   case "$_prefs" in *'"AdvertiseRoutes": null'*|*'"AdvertiseRoutes": []'*) ROUTES_NOW=""; return 0 ;; esac
   ROUTES_NOW=$(printf '%s' "$_prefs" | sed -n '/"AdvertiseRoutes": \[/,/\]/p' | grep -oE '"([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+|[0-9A-Fa-f]*:[0-9A-Fa-f:]*)/[0-9]+"' | tr -d '"' | tr '\n' ',' | sed 's/,$//')
 }
-advertise_add() {
+advertise_add() { # 返回非零=通告失败（解析失败/set 失败），调用方 exit 非零下轮重试
   [ -n "$TS" ] || return 0
   routes_now; _routes=$ROUTES_NOW
   # 解析失败不动其它通告路由：误判为空再 set 会抹掉别人通告的路由
-  [ "$ROUTES_OK" = "1" ] || return 0
-  case ",$_routes," in *",$VIRT/32,"*) ;; *) timeout 10 "$TS" set --advertise-routes="${_routes:+$_routes,}$VIRT/32" >/dev/null 2>&1;; esac
+  [ "$ROUTES_OK" = "1" ] || return 1
+  case ",$_routes," in *",$VIRT/32,"*) ;; *) UF_TS_TIMEOUT=10 uf_ts_run set --advertise-routes="${_routes:+$_routes,}$VIRT/32" >/dev/null 2>&1 || return 1;; esac
+  return 0
 }
-advertise_del() { # $1=virt
+advertise_del() { # $1=virt；返回非零=删除失败，调用方 exit 非零下轮重试
   [ -n "$TS" ] && is_ipv4 "$1" || return 0
   routes_now; _routes=$ROUTES_NOW
-  [ "$ROUTES_OK" = "1" ] || return 0 # 解析失败不动其它通告路由
+  [ "$ROUTES_OK" = "1" ] || return 1 # 解析失败不动其它通告路由
   case ",$_routes," in *",$1/32,"*) ;; *) return 0;; esac
   _new=$(echo "$_routes" | tr ',' '\n' | grep -vx "$1/32" | tr '\n' ',' | sed 's/,$//')
-  timeout 10 "$TS" set --advertise-routes="$_new" >/dev/null 2>&1
+  UF_TS_TIMEOUT=10 uf_ts_run set --advertise-routes="$_new" >/dev/null 2>&1
 }
 old_applied() { [ -f "$STATE" ] && cat "$STATE" 2>/dev/null; }
 
@@ -276,10 +330,18 @@ OLD=$(old_applied)
 OLD_PEER=$(echo "$OLD" | awk '{print $1}'); OLD_VIRT=$(echo "$OLD" | awk '{print $2}'); OLD_SELF=$(echo "$OLD" | awk '{print $3}')
 FAILCNT_FILE="$DATA/state/reflect.failcount"
 if [ "$ENABLED" = "0" ]; then
-  del_rules "$OLD_PEER" "$OLD_VIRT" "$OLD_SELF"
-  [ "$PEER" = "$OLD_PEER" ] && [ "$VIRT" = "$OLD_VIRT" ] || del_rules "$PEER" "$VIRT" "$SELF"
-  advertise_del "$OLD_VIRT"; [ "$VIRT" = "$OLD_VIRT" ] || advertise_del "$VIRT"
+  _fail=0; _adv_fail=0
+  del_rules "$OLD_PEER" "$OLD_VIRT" "$OLD_SELF" || _fail=1
+  if [ "$PEER" != "$OLD_PEER" ] || [ "$VIRT" != "$OLD_VIRT" ]; then
+    del_rules "$PEER" "$VIRT" "$SELF" || _fail=1
+  fi
+  advertise_del "$OLD_VIRT" || _adv_fail=1
+  [ "$VIRT" = "$OLD_VIRT" ] || advertise_del "$VIRT" || _adv_fail=1
+  if [ "$_fail" = "1" ]; then
+    echo "reflect: 关闭时规则删除失败，保留 applied state 下轮重试" >&2; exit 1
+  fi
   rm -f "$STATE" "$FAILCNT_FILE" 2>/dev/null
+  [ "$_adv_fail" = "1" ] && { echo "reflect: 通告路由删除失败，下轮重试" >&2; exit 1; }
   exit 0
 fi
 # 瞬时发现失败（目标/本机 IP 发现不到、tailscale0 暂缺）不立即拆已有规则：
@@ -289,26 +351,51 @@ if ! is_ipv4 "$PEER" || ! is_ipv4 "$SELF" || ! timeout 3 ip link show tailscale0
     _fc=$(cat "$FAILCNT_FILE" 2>/dev/null); case "$_fc" in ''|*[!0-9]*) _fc=0 ;; esac
     _fc=$((_fc+1)); echo "$_fc" > "$FAILCNT_FILE" 2>/dev/null
     if [ "$_fc" -ge 3 ]; then
-      del_rules "$OLD_PEER" "$OLD_VIRT" "$OLD_SELF"
-      advertise_del "$OLD_VIRT"
-      rm -f "$STATE" "$FAILCNT_FILE" 2>/dev/null
+      if del_rules "$OLD_PEER" "$OLD_VIRT" "$OLD_SELF"; then
+        advertise_del "$OLD_VIRT"
+        rm -f "$STATE" "$FAILCNT_FILE" 2>/dev/null
+      else
+        echo "reflect: 发现失败满3次但旧规则删除失败，保留 applied state 下轮重试" >&2; exit 1
+      fi
     fi
   fi
   exit 0
 fi
 rm -f "$FAILCNT_FILE" 2>/dev/null # 发现成功清连续失败计数
-# 参数变了先清旧规则/旧通告
+# 参数变了先清旧规则/旧通告；清不掉就 exit 非零保留旧 state，下轮重试，不叠新规则
 if [ -n "$OLD" ] && { [ "$OLD_PEER" != "$PEER" ] || [ "$OLD_VIRT" != "$VIRT" ] || [ "$OLD_SELF" != "$SELF" ]; }; then
-  del_rules "$OLD_PEER" "$OLD_VIRT" "$OLD_SELF"
-  [ "$OLD_VIRT" = "$VIRT" ] || advertise_del "$OLD_VIRT"
+  del_rules "$OLD_PEER" "$OLD_VIRT" "$OLD_SELF" || { echo "reflect: 旧规则删除失败，保留 applied state 下轮重试" >&2; exit 1; }
+  if [ "$OLD_VIRT" != "$VIRT" ]; then
+    advertise_del "$OLD_VIRT" || { echo "reflect: 旧通告路由删除失败，保留 applied state 下轮重试" >&2; exit 1; }
+  fi
 fi
-dedupe_rules
-timeout 3 iptables -t nat -C PREROUTING -i tailscale0 -s "$PEER" -d "$VIRT" -j DNAT --to-destination "$PEER" 2>/dev/null \
-  || timeout 3 iptables -t nat -I PREROUTING 1 -i tailscale0 -s "$PEER" -d "$VIRT" -j DNAT --to-destination "$PEER" 2>/dev/null
-timeout 3 iptables -C FORWARD -i tailscale0 -o tailscale0 -s "$PEER" -d "$PEER" -j ACCEPT 2>/dev/null \
-  || timeout 3 iptables -I FORWARD 1 -i tailscale0 -o tailscale0 -s "$PEER" -d "$PEER" -j ACCEPT 2>/dev/null
-timeout 3 iptables -t nat -C POSTROUTING -o tailscale0 -s "$PEER" -d "$PEER" -j SNAT --to-source "$SELF" 2>/dev/null \
-  || timeout 3 iptables -t nat -I POSTROUTING 1 -o tailscale0 -s "$PEER" -d "$PEER" -j SNAT --to-source "$SELF" 2>/dev/null
-advertise_add
-printf '%s %s %s\n' "$PEER" "$VIRT" "$SELF" > "$STATE.tmp.$$" && mv "$STATE.tmp.$$" "$STATE"
+_ipt_fail=0
+dedupe_rules || _ipt_fail=1
+if ! timeout 3 iptables -t nat -C PREROUTING -i tailscale0 -s "$PEER" -d "$VIRT" -j DNAT --to-destination "$PEER" 2>/dev/null; then
+  timeout 3 iptables -t nat -I PREROUTING 1 -i tailscale0 -s "$PEER" -d "$VIRT" -j DNAT --to-destination "$PEER" 2>/dev/null || _ipt_fail=1
+fi
+if ! timeout 3 iptables -C FORWARD -i tailscale0 -o tailscale0 -s "$PEER" -d "$PEER" -j ACCEPT 2>/dev/null; then
+  timeout 3 iptables -I FORWARD 1 -i tailscale0 -o tailscale0 -s "$PEER" -d "$PEER" -j ACCEPT 2>/dev/null || _ipt_fail=1
+fi
+if ! timeout 3 iptables -t nat -C POSTROUTING -o tailscale0 -s "$PEER" -d "$PEER" -j SNAT --to-source "$SELF" 2>/dev/null; then
+  timeout 3 iptables -t nat -I POSTROUTING 1 -o tailscale0 -s "$PEER" -d "$PEER" -j SNAT --to-source "$SELF" 2>/dev/null || _ipt_fail=1
+fi
+# 复验三条都在才算 applied（插入报成功但规则不在也算失败）
+timeout 3 iptables -t nat -C PREROUTING -i tailscale0 -s "$PEER" -d "$VIRT" -j DNAT --to-destination "$PEER" 2>/dev/null || _ipt_fail=1
+timeout 3 iptables -C FORWARD -i tailscale0 -o tailscale0 -s "$PEER" -d "$PEER" -j ACCEPT 2>/dev/null || _ipt_fail=1
+timeout 3 iptables -t nat -C POSTROUTING -o tailscale0 -s "$PEER" -d "$PEER" -j SNAT --to-source "$SELF" 2>/dev/null || _ipt_fail=1
+if [ "$_ipt_fail" = "1" ]; then
+  echo "reflect: iptables 插入/复验失败，不写 applied state" >&2
+  # 新参数首次应用失败：回滚刚插入的半套规则不留残留；与 OLD 相同保留原有规则下轮补齐
+  if [ "$OLD_PEER" != "$PEER" ] || [ "$OLD_VIRT" != "$VIRT" ] || [ "$OLD_SELF" != "$SELF" ]; then
+    del_rules "$PEER" "$VIRT" "$SELF" || echo "reflect: 回滚删除亦失败，可能有残留，下轮 apply 按精确规格清理" >&2
+  fi
+  exit 1
+fi
+_adv_fail=0
+advertise_add || _adv_fail=1
+# state 只记 iptables 已生效的元组；通告失败不阻止写 state（清理跟踪要准），
+# 但 exit 非零且每轮 apply 都会重试 advertise_add
+printf '%s %s %s\n' "$PEER" "$VIRT" "$SELF" > "$STATE.tmp.$$" && mv "$STATE.tmp.$$" "$STATE" || exit 1
+[ "$_adv_fail" = "1" ] && { echo "reflect: 通告路由添加失败，规则已生效下轮重试通告" >&2; exit 1; }
 exit 0

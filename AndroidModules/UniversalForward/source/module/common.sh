@@ -9,9 +9,87 @@ OPS=$DATA/ops.log
 MAILLOG=$DATA/mail.log
 LOCLOG=$DATA/loc.log
 mkdir -p "$DATA" "$STATE"
+# ---- 任务锁原语（mail_scan/摄像头/队列 claim/deliver/records 共用）----
+# 背景：守护以子壳跑任务，子壳里 $$ 仍是守护 pid。旧锁把 $$ 写进 pid 文件，
+# 只能靠锁龄回收：长任务锁龄到限被抢（双发），任务被杀后守护还活着又永不
+# stale（停摆）。改法：锁 pid 写持锁 (子)壳的真 pid，存活判断查 pid 存活+
+# cmdline 身份，长任务另起心跳进程每 5 秒 touch heartbeat 续期；活锁不按
+# 锁龄抢，持锁进程一死（或 pid 复用身份不符且心跳不新鲜）立刻可回收。
+# uf_self_pid：真 pid 写入全局 UF_SELF_PID。必须直接调用、不能 $(uf_self_pid)
+# 捕获（命令替换子壳的 pid 不是持锁壳的）。/proc/self/stat 首字段即本壳 pid，
+# read 是内建、由本壳自己打开文件，不 fork。
+uf_self_pid() {
+  UF_SELF_PID=""
+  read UF_SELF_PID _uf_sp_rest < /proc/self/stat 2>/dev/null
+  case "$UF_SELF_PID" in ''|*[!0-9]*) UF_SELF_PID=$$ ;; esac
+}
+# uf_lock_stale <锁目录> <身份ERE>：返回 0=可回收(stale)，1=活锁不抢。
+# pid 已死必 stale；pid 活且 cmdline 身份符必活（不看锁龄，长任务不被抢）；
+# 身份不符（pid 复用，或相对路径启动 cmdline 无模块路径）时看心跳：
+# 心跳 30 秒内新鲜证明持锁方真活着，不抢；不新鲜判 stale。
+# 空 pid：刚 mkdir 还没写 pid 的窗口不抢，锁龄>10 秒（写 pid 前被杀）才回收。
+uf_lock_stale() {
+  _uls_p=$(cat "$1/pid" 2>/dev/null)
+  case "$_uls_p" in ''|*[!0-9]*) _uls_p="" ;; esac
+  _uls_now=$(date +%s)
+  _uls_hb=$(stat -c %Y "$1/heartbeat" 2>/dev/null || echo 0)
+  case "$_uls_hb" in ''|*[!0-9]*) _uls_hb=0 ;; esac
+  if [ -n "$_uls_p" ]; then
+    kill -0 "$_uls_p" 2>/dev/null || return 0
+    timeout 1 grep -qaE "$2" "/proc/$_uls_p/cmdline" 2>/dev/null && return 1
+    [ "$_uls_hb" -gt 0 ] && [ $((_uls_now - _uls_hb)) -le 30 ] && return 1
+    return 0
+  fi
+  [ "$_uls_hb" -gt 0 ] && [ $((_uls_now - _uls_hb)) -le 30 ] && return 1
+  _uls_mt=$(stat -c %Y "$1" 2>/dev/null || echo 0)
+  case "$_uls_mt" in ''|*[!0-9]*) _uls_mt=0 ;; esac
+  [ "$_uls_mt" -gt 0 ] && [ $((_uls_now - _uls_mt)) -gt 10 ] && return 0
+  return 1
+}
+# uf_lock_steal <锁目录>：mv 原子摘走 stale 锁，多个回收者只有一个成功，
+# 防 rm 掉别人刚建的新锁。后缀用回收者真 pid（同守护多任务 $$ 相同会撞名）。
+uf_lock_steal() {
+  uf_self_pid
+  if mv "$1" "$1.stale.$UF_SELF_PID" 2>/dev/null; then rm -rf "$1.stale.$UF_SELF_PID" 2>/dev/null; fi
+}
+# uf_lock_claim <锁目录>：mkdir 成功后立刻调。写真 pid+心跳并起心跳进程，
+# 结果写全局 UF_LOCK_INO/UF_LOCK_HB_PID/UF_LOCK_OWNER，调用方马上抄到自己
+# 变量（嵌套持锁时全局会被下一把锁覆盖）。心跳进程 stdout/stderr 重定向
+# /dev/null：持锁函数被 $(...) 捕获输出时（如拍照取文件名）不堵管道等 EOF；
+# 每轮校验锁 inode+pid 文件仍是自己且持锁 pid 还活着，锁释放/被接替/持锁
+# 被杀后自退，不给别人的锁续命。
+uf_lock_claim() {
+  uf_self_pid; UF_LOCK_OWNER=$UF_SELF_PID
+  echo "$UF_LOCK_OWNER" > "$1/pid" 2>/dev/null
+  touch "$1/heartbeat" 2>/dev/null
+  UF_LOCK_INO=$(stat -c %i "$1" 2>/dev/null)
+  ( _hb_lock=$1; _hb_ino=$UF_LOCK_INO; _hb_owner=$UF_LOCK_OWNER; _hb_sleep=""
+    trap 'kill "$_hb_sleep" 2>/dev/null; exit 0' TERM INT
+    while [ -d "$_hb_lock" ] \
+       && [ "$(stat -c %i "$_hb_lock" 2>/dev/null)" = "$_hb_ino" ] \
+       && [ "$(cat "$_hb_lock/pid" 2>/dev/null)" = "$_hb_owner" ] \
+       && kill -0 "$_hb_owner" 2>/dev/null; do
+      touch "$_hb_lock/heartbeat" 2>/dev/null
+      sleep 5 & _hb_sleep=$!; wait "$_hb_sleep" 2>/dev/null
+    done ) > /dev/null 2>&1 < /dev/null &
+  UF_LOCK_HB_PID=$!
+}
+# uf_lock_release <锁目录> <inode> <心跳pid>：先停心跳，只删自己那把锁
+# （inode 比对，锁被回收接替后不误删新持有者的）。不 wait 心跳：它收到
+# TERM 后 trap 杀 sleep 自退；万一没退，锁目录消失后下一轮校验也会自退。
+uf_lock_release() {
+  case "$3" in ''|*[!0-9]*) ;; *) kill "$3" 2>/dev/null ;; esac
+  if [ -n "$2" ] && [ "$(stat -c %i "$1" 2>/dev/null)" = "$2" ]; then
+    rm -rf "$1" 2>/dev/null
+  fi
+}
 # 共享记录文件锁：sent_records/route-memory/ops 等多任务并发读改写串行化。
-# mkdir 原子抢占+pid 存活/锁龄回收；释放只删自己那把（inode 比对，防误删接替者的锁）。
+# mkdir 原子抢占；释放只删自己那把（inode 比对，防误删接替者的锁）。
 # 同进程可重入（mail_ops 调 ops）；等锁超 10 秒放弃加锁直接写，宁可偶发竞态不丢记录。
+# 持锁都是毫秒级文件操作，不起心跳（每条日志 fork 心跳太重）：pid 写真 pid，
+# 持锁子壳被杀立刻判 stale 回收；锁龄>30 秒只作持锁方卡死的兜底回收
+# （正常持锁不可能到 30 秒）。身份不查 cmdline：相对路径启动时 cmdline
+# 无模块路径，认身份会误抢活锁；pid 复用靠锁龄兜底+等锁超时放弃。
 UF_REC_LOCK="$STATE/.records.lock"; UF_REC_DEPTH=0; UF_REC_INO=""
 uf_rec_lock() {
   if [ "${UF_REC_DEPTH:-0}" -gt 0 ]; then UF_REC_DEPTH=$((UF_REC_DEPTH+1)); return 0; fi
@@ -22,20 +100,17 @@ uf_rec_lock() {
     _url_mt=$(stat -c %Y "$UF_REC_LOCK" 2>/dev/null || echo 0); _url_now=$(date +%s)
     _url_dead=0
     if [ -n "$_url_p" ]; then
-      # 只认存活不认 cmdline：相对路径启动时 cmdline 无模块路径，认身份会误抢活锁；pid 复用靠下面锁龄>30秒回收
       kill -0 "$_url_p" 2>/dev/null || _url_dead=1
     elif [ "$_url_mt" -gt 0 ] && [ $((_url_now - _url_mt)) -gt 10 ]; then _url_dead=1; fi
-    # 记录操作都是毫秒级：锁龄>30秒必是残留（持锁子壳被杀但父守护 pid 还活着时靠这条回收）
     if [ "$_url_mt" -gt 0 ] && [ $((_url_now - _url_mt)) -gt 30 ]; then _url_dead=1; fi
     if [ "$_url_dead" = "1" ]; then
-      # mv 原子摘走 stale 锁：多个回收者只有一个成功，防 rm 掉别人刚建的新锁
-      if mv "$UF_REC_LOCK" "$UF_REC_LOCK.stale.$$" 2>/dev/null; then rm -rf "$UF_REC_LOCK.stale.$$" 2>/dev/null; fi
+      uf_lock_steal "$UF_REC_LOCK"
       continue
     fi
     _url_n=$((_url_n+1)); [ "$_url_n" -gt 100 ] && { UF_REC_DEPTH=1; UF_REC_INO=""; return 0; }
     sleep 0.1 2>/dev/null || sleep 1
   done
-  echo $$ > "$UF_REC_LOCK/pid" 2>/dev/null
+  uf_self_pid; echo "$UF_SELF_PID" > "$UF_REC_LOCK/pid" 2>/dev/null
   UF_REC_INO=$(stat -c %i "$UF_REC_LOCK" 2>/dev/null); UF_REC_DEPTH=1
 }
 uf_rec_unlock() {
@@ -186,6 +261,16 @@ split_recipients() {
 # retry_sleep <attempt>：通道有限重试的递增间隔（第 1 次失败后 5 秒，第 2 次后 10 秒）
 retry_sleep() { sleep $(($1 * 5)); }
 # done 标记：重试时跳过已成功的单个地址/收件人，避免重复推送；key 只许字母数字_-
+# 收件人标识用 uf_hash_id 哈希（URL 含 Bark 密钥、邮箱不进文件名），不按序号：
+# 配置里改顺序/增删通道后标记不错位。旧序号标记只读兼容（升级时正重试的不重发），
+# 新发送只写哈希标记，done_clear 前缀一并清掉新旧。
+uf_hash_id() { # <字符串>：输出 16 位 hex 标识（md5 截断，无 md5sum 时 cksum 兜底）
+  _uh=$(printf '%s' "$1" | md5sum 2>/dev/null | cut -c1-16)
+  case "$_uh" in *[!0-9a-f]*|'')
+    _uh=$(printf '%s' "$1" | cksum 2>/dev/null | awk '{printf "%08x%08x", $1, $2}') ;;
+  esac
+  printf '%s' "$_uh"
+}
 done_mark() {
   case "$1" in ''|*[!A-Za-z0-9_-]*) return 0 ;; esac
   : > "$STATE/.done_$1" 2>/dev/null
@@ -194,9 +279,45 @@ done_check() {
   case "$1" in ''|*[!A-Za-z0-9_-]*) return 1 ;; esac
   [ -f "$STATE/.done_$1" ]
 }
-done_clear() { # done_clear <prefix>：清掉某条消息的全部 done 标记
+# try 标记（发送前标记）：发出前先落标记，确认成功才清。进程在发送中途被杀/
+# curl、SMTP 超时结果不确定时标记保留，下轮重试能识别"上次可能已送达"并记日志；
+# 仍按 at-least-once 重发（定位/短信提醒宁可重复不可丢），重复窗口靠幂等键
+# （webhook X-Idempotency-Key，服务端支持去重时生效）+ done 标记尽量缩小，
+# 服务端不支持幂等时超时重发仍可能重复，无法完全消除。
+try_mark() {
   case "$1" in ''|*[!A-Za-z0-9_-]*) return 0 ;; esac
-  rm -f "$STATE/.done_$1"_* 2>/dev/null
+  [ -f "$STATE/.try_$1" ] || printf '%s\n' "$(date +%s)" > "$STATE/.try_$1" 2>/dev/null
+}
+try_check() {
+  case "$1" in ''|*[!A-Za-z0-9_-]*) return 1 ;; esac
+  [ -f "$STATE/.try_$1" ]
+}
+try_clear() {
+  case "$1" in ''|*[!A-Za-z0-9_-]*) return 0 ;; esac
+  rm -f "$STATE/.try_$1" 2>/dev/null
+}
+done_clear() { # done_clear <prefix>：清掉某条消息的全部 done/try 标记
+  case "$1" in ''|*[!A-Za-z0-9_-]*) return 0 ;; esac
+  rm -f "$STATE/.done_$1"_* "$STATE/.try_$1"_* 2>/dev/null
+}
+# done_gc：.done_*/.try_* 标记 TTL 7 天（全部通道标记都在 $STATE，含 push/mail/sms/loc）；
+# 成功后本应 done_clear，残留多为进程被杀/毒丸跳过/基线已推进后崩在清标记前，过期清掉防堆积
+done_gc() {
+  _dg_now=$(date +%s)
+  for _dg_f in "$STATE"/.done_* "$STATE"/.try_*; do
+    [ -f "$_dg_f" ] && [ ! -L "$_dg_f" ] || continue
+    _dg_mt=$(stat -c %Y "$_dg_f" 2>/dev/null || echo 0)
+    case "$_dg_mt" in ''|*[!0-9]*) continue ;; esac
+    [ "$_dg_mt" -gt 0 ] && [ $((_dg_now - _dg_mt)) -gt 604800 ] && rm -f "$_dg_f"
+  done
+}
+# rotate_log_copytruncate <file> <maxbytes>：超上限 copytruncate 轮转（留 .1 一份）；
+# 不 mv 换 inode——监听进程 stdout 仍写同一文件，mv 后会继续写旧 inode 致新日志全丢。
+# cp 与截断间隙的几行可能丢，远小于 mv 的整段丢失
+rotate_log_copytruncate() {
+  [ -f "$1" ] && [ ! -L "$1" ] || return 0
+  [ "$(stat -c %s "$1" 2>/dev/null || echo 0)" -gt "$2" ] || return 0
+  cp "$1" "$1.1" 2>/dev/null && : > "$1" 2>/dev/null
 }
 # trim_log <file>：超 200KB 保留最近 300 行（原地截断，不换 inode）
 trim_log() {
@@ -256,8 +377,12 @@ send_push() {
     for _sp_url in $(printf '%s' "$_sp_url" | tr ',;' '  '); do
       _sp_ui=$((_sp_ui+1))
       _sp_total=$((_sp_total+1))
-      if [ -n "$6" ] && done_check "$6_push${_sp_i}_$_sp_ui"; then
+      _sp_rid="push_h$(uf_hash_id "$_sp_url")"
+      if [ -n "$6" ] && { done_check "$6_$_sp_rid" || done_check "$6_push${_sp_i}_$_sp_ui"; }; then
         _sp_ok=$((_sp_ok+1)); continue
+      fi
+      if [ -n "$6" ] && try_check "$6_$_sp_rid"; then
+        echo " $(date '+%F %T') push RETRY ch=$_sp_i 上次尝试结果未确认，重发可能重复（已带幂等键）" >>"$_sp_log"
       fi
       _sp_text="$1
   $2"
@@ -286,6 +411,11 @@ send_push() {
       # 只在未送达时重试（解析/连接失败），避免重复推送。
       _sp_host=$(url_host "$_sp_url")
       _sp_first=$(route_first "$_sp_host")
+      # 幂等键：同一消息同一地址跨重试不变，服务端支持去重时超时重发不重复；
+      # 不支持的服务端忽略此头（残留窗口见 try 标记注释）
+      _sp_idem=""
+      case "$6" in ''|*[!A-Za-z0-9_-]*) ;; *) _sp_idem="X-Idempotency-Key: $6-$_sp_rid" ;; esac
+      [ -n "$6" ] && try_mark "$6_$_sp_rid"
       _sp_try=0
       while [ "$_sp_try" -lt 2 ]; do
         if [ "$_sp_try" = "0" ]; then _sp_route=$_sp_first;
@@ -296,19 +426,22 @@ send_push() {
         case "$_sp_url" in *'"'*|*'\'*) _sp_resp=""; _sp_rc=3 ;;
         *) _sp_resp=$(printf 'url = "%s"
 %s
-' "$_sp_url" "$_sp_px" | curl -sS -K - --connect-timeout 3 -m 15 -X POST -H 'Content-Type: application/json' --data-binary "@$_sp_pf" -w '
-  %{http_code}' 2>>"$_sp_log"); _sp_rc=$? ;;
+' "$_sp_url" "$_sp_px" | curl -sS -K - --connect-timeout 3 -m 15 -X POST -H 'Content-Type: application/json' ${_sp_idem:+-H "$_sp_idem"} --data-binary "@$_sp_pf" -w '
+  %{http_code} %{time_connect}' 2>>"$_sp_log"); _sp_rc=$? ;;
         esac
         rm -f "$_sp_pf"
         case "$_sp_rc" in
           0) break ;;
-          6|7) _sp_try=$((_sp_try+1)) ;;
-          28) case "$_sp_resp" in *000) _sp_try=$((_sp_try+1)) ;; *) break ;; esac ;;
+          6|7) _sp_try=$((_sp_try+1)) ;; # 解析/连接失败=确定未送达，换路线安全
+          28) # 超时：连都没连上(time_connect=0)=未送达可换路线；已连上=可能已送达，
+              # 不立刻换路线重发（重复概率最高），留 try 标记走外层重试+幂等键
+            case "$_sp_resp" in *" 000 0"|*" 000 0.000"|*" 000 0.000000") _sp_try=$((_sp_try+1)) ;; *) break ;; esac ;;
           *) break ;;
         esac
       done
-      _sp_http=${_sp_resp##*
+      _sp_tail=${_sp_resp##*
   }
+      _sp_http=${_sp_tail%% *}
       _sp_body=${_sp_resp%
   *}
       [ "$_sp_body" = "$_sp_resp" ] && _sp_body=""
@@ -318,10 +451,14 @@ send_push() {
         route_set "$_sp_host" "$_sp_route"  # 只有 HTTP 2xx 且业务成功才记路线，HTTP 错误不记成功
         [ -n "${PUSH_ICON:-}" ] && echo " $(date '+%F %T') push OK ch=$_sp_i type=$_sp_type icon=1 image=1 file=${PUSH_ICON##*/}" >>"$_sp_log"
         _sp_ok=$((_sp_ok+1)); stat_inc "$_sp_stat" 1 0
-        [ -n "$6" ] && done_mark "$6_push${_sp_i}_$_sp_ui"
+        if [ -n "$6" ]; then done_mark "$6_$_sp_rid"; try_clear "$6_$_sp_rid"; fi
       else
         stat_inc "$_sp_stat" 0 1
         echo " $(date '+%F %T') push FAILED ch=$_sp_i type=$_sp_type http=$_sp_http rc=$_sp_rc" >>"$_sp_log"
+        # 超时/断连且无 HTTP 应答=送达不确定，try 标记保留，下轮重发可能重复
+        if [ "$_sp_http" = "0" ] && [ "$_sp_rc" != "6" ] && [ "$_sp_rc" != "7" ]; then
+          echo " $(date '+%F %T') push UNCERTAIN ch=$_sp_i 无应答超时，服务端可能已收到" >>"$_sp_log"
+        fi
       fi
     done
   done

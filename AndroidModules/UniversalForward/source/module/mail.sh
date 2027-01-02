@@ -33,17 +33,32 @@ send_acct_mail() {
   [ -n "$_u" ] || _u=$(aget $_i smtp_user)
   _pw=$(aget $_i smtp_pass); _to=$(aget $_i mail_to)
   [ -n "$_p" ] || _p=465
-  [ -n "$_h" ] && [ -n "$_u" ] && [ -n "$_pw" ] && [ -n "$_to" ] || return 1
+  if [ -z "$_h" ] || [ -z "$_u" ] || [ -z "$_pw" ] || [ -z "$_to" ]; then stat_inc mail 0 1; return 1; fi
   _ok=1; _n=0
   _tos=$(split_recipients "$_to")
   while IFS= read -r _t; do
     [ -n "$_t" ] || continue
     _n=$((_n+1))
-    if [ -n "$4" ] && done_check "$4_r$_n"; then _ok=0; continue; fi
-    if printf '%s\n' "$_body" | MAIL_TOOL_PASS="$_pw" SSL_CERT_DIR=/system/etc/security/cacerts timeout 120 "$MOD/bin/mail-tool" smtp \
-        -host "$_h" -port "$_p" -user "$_u" -from "$_u" -to "$_t" -subject "$_subj" >>"$DATA/mail.log" 2>&1; then
-      _ok=0
-      [ -n "$4" ] && done_mark "$4_r$_n"
+    # done 按收件人标识（小写哈希）不按序号：改收件顺序不错位不重发
+    _rid="r_h$(uf_hash_id "$(printf '%s' "$_t" | tr 'A-Z' 'a-z')")"
+    if [ -n "$4" ] && { done_check "$4_$_rid" || done_check "$4_r$_n"; }; then _ok=0; continue; fi
+    if [ -n "$4" ] && try_check "$4_$_rid"; then
+      echo " $(date '+%F %T') mail RETRY acct=$_i 上次尝试结果未确认，重发可能重复" >>"$DATA/mail.log"
+    fi
+    # 发送前标记：mail-tool 无幂等参数，SMTP 超时（rc=124）可能已送达，
+    # at-least-once 重发可能重复，无法完全消除；try 标记留痕识别
+    [ -n "$4" ] && try_mark "$4_$_rid"
+    printf '%s\n' "$_body" | MAIL_TOOL_PASS="$_pw" SSL_CERT_DIR=/system/etc/security/cacerts timeout 120 "$MOD/bin/mail-tool" smtp \
+        -host "$_h" -port "$_p" -user "$_u" -from "$_u" -to "$_t" -subject "$_subj" >>"$DATA/mail.log" 2>&1
+    _rc=$?
+    if [ "$_rc" -eq 0 ]; then
+      _ok=0; stat_inc mail 1 0
+      if [ -n "$4" ]; then done_mark "$4_$_rid"; try_clear "$4_$_rid"; fi
+    elif [ "$_rc" -eq 124 ]; then
+      stat_inc mail 0 1 # SMTP超时按收件人逐次计失败（可能已送达，见UNCERTAIN日志）
+      echo " $(date '+%F %T') mail UNCERTAIN acct=$_i SMTP超时，服务端可能已收到" >>"$DATA/mail.log"
+    else
+      stat_inc mail 0 1 # 含 SMTP TLS 握手失败（mail-tool 非零退出），按收件人逐次计
     fi
   done <<EOF
 $_tos
@@ -137,6 +152,7 @@ process_acct() { # <idx>
   if [ "$_need_init" = "1" ]; then
     uid=$(init_uid "$host" "$port" "$user" "$pass")
     if [ -z "$uid" ]; then
+      stat_inc mail 0 1 # IMAP 连接/TLS 握手失败计入 mail_fail
       echo "$(date '+%F %T') 连接失败" > "$STATE/mail_in_last.txt"
       echo "$(date '+%F %T') 检测" > "$STATE/mail_scan_last.txt"
       mail_ops "收信提醒初始化失败 账号$idx 服务器=$host 原因=$_init_reason"
@@ -162,6 +178,7 @@ process_acct() { # <idx>
     -last "$last" -days "$days" 2>>"$DATA/mail.log")
   _rc=$?
   if [ "$_rc" -ne 0 ]; then
+    stat_inc mail 0 1 # IMAP 扫描失败（含 TLS 握手失败）按次计入 mail_fail
     # 毒丸 UID：同一 UID 连续 FETCH 失败 3 轮后跳过推进，避免永久堵住后续邮件
     _bad=$(printf '%s\n' "$out" | sed -n 's/^__FETCH_ERROR__[[:space:]][[:space:]]*\([0-9][0-9]*\).*/\1/p' | head -n 1)
     if [ -n "$_bad" ]; then
@@ -272,10 +289,10 @@ $snippet" "$_key"; then
     if { [ "$nbark" = "1" ] && [ "$_bark_done" = "1" ] && [ "$_bark_na" != "1" ]; } \
        || { [ "$nmail" = "1" ] && [ "$_mail_done" = "1" ]; }; then mark_sent_mail "$idx" "$uid"; fi
     if [ "$_bark_done" = "1" ] && [ "$_mail_done" = "1" ]; then
-      # 发送成功（或未配置跳过）才推进基线
+      # 发送成功（或未配置跳过）才推进基线；先推进再清标记，中途被杀不重跑重发
+      write_baseline "$uid"; last=$uid
       rm -f "$STATE/mail_send_fail_$idx"
       done_clear "$_key"
-      write_baseline "$uid"; last=$uid
     else
       # 发送失败不推进基线：保留 done 标记下轮扫描只重试失败通道，不重发已成功通道；
       # 同一 uid 连续失败满 10 轮才跳过推进，防毒丸永久堵住后续邮件
@@ -284,8 +301,8 @@ $snippet" "$_key"; then
       case "$_cnt" in ''|*[!0-9]*) _cnt=1 ;; esac
       if [ "$_cnt" -ge 10 ]; then
         mail_ops "邮件提醒跳过 账号$idx uid=$uid 原因=连续10轮发送失败"
-        rm -f "$_sff"; done_clear "$_key"
         write_baseline "$uid"; last=$uid
+        rm -f "$_sff"; done_clear "$_key"
       else
         printf '%s:%s\n' "$uid" "$_cnt" > "$_sff"
         mail_ops "邮件提醒待重试 账号$idx uid=$uid 第${_cnt}轮失败 基线不推进"
@@ -313,36 +330,25 @@ wait_scan() { # 分段等：改短间隔立刻按新间隔走，不用等满旧�
   done
 }
 scan_all() { # 守护与手动扫描共用同一路径；mkdir 锁串行化，防两边同时扫重复推送/基线打架
+  # 锁 pid 写任务真 pid+心跳续期（uf_lock_*，见 common.sh）：长扫描不被抢锁双推，
+  # 任务被杀后 pid 已死立刻回收，不再靠守护改写 pid、也不永不 stale 停摆。
+  # 身份认 service/mail（守护子壳 cmdline 为 service.sh，手动扫描为 mail.sh；
+  # surge_forward 为改名前旧路径，仅身份兼容）
   _lock="$STATE/mail_scan.lock"; _waited=0
   while ! mkdir "$_lock" 2>/dev/null; do
-    _lp=$(cat "$_lock/pid" 2>/dev/null)
-    # 空pid多半是持锁方mkdir后还没写pid(或守护改写pid的瞬间):等1秒复读,不直接抢
-    if [ -z "$_lp" ]; then sleep 1; _lp=$(cat "$_lock/pid" 2>/dev/null); fi
-    case "$_lp" in ''|*[!0-9]*) _lp="" ;; esac
-    _dead=0
-    if [ -n "$_lp" ]; then
-      # pid 已死或身份不符（pid 复用/任务被杀后守护改写残留）判 stale；守护任务子壳 cmdline 为 service.sh
-      timeout 1 grep -qaE '(universal_forward|surge_forward)/(mail|service)' "/proc/$_lp/cmdline" 2>/dev/null || _dead=1 # surge_forward 为改名前旧路径，仅身份兼容
-    else
-      # 复读仍空且锁龄>10秒才判stale(持锁方写pid前被杀)
-      _lmt=$(stat -c %Y "$_lock" 2>/dev/null || echo 0); _lnow=$(date +%s)
-      if [ "$_lmt" -gt 0 ] && [ $((_lnow - _lmt)) -gt 10 ]; then _dead=1; fi
-    fi
-    if [ "$_dead" = "1" ]; then
-      if mv "$_lock" "$_lock.stale.$$" 2>/dev/null; then rm -rf "$_lock.stale.$$" 2>/dev/null; fi
+    if uf_lock_stale "$_lock" '(universal_forward|surge_forward)/(mail|service)[.]sh'; then
+      uf_lock_steal "$_lock"
       continue
     fi
     [ "$_waited" -ge 120 ] && return 1
     sleep 2; _waited=$((_waited+2))
   done
-  echo $$ > "$_lock/pid"
-  _lock_ino=$(stat -c %i "$_lock" 2>/dev/null)
+  uf_lock_claim "$_lock"; _lock_ino=$UF_LOCK_INO; _lock_hb=$UF_LOCK_HB_PID
   process_acct 1
   for n in $(sed -n 's/^acct\([0-9][0-9]*\)_mail_from=.*/\1/p; s/^acct\([0-9][0-9]*\)_imap_user=.*/\1/p; s/^acct\([0-9][0-9]*\)_smtp_user=.*/\1/p; s/^acct\([0-9][0-9]*\)_imap_host=.*/\1/p' "$CONF" 2>/dev/null | sort -n -u); do
     [ "$n" = "1" ] || process_acct "$n"
   done
-  # 只删自己的锁（inode 比对；锁被回收接替后不误删新持有者的）
-  [ "$(stat -c %i "$_lock" 2>/dev/null)" = "$_lock_ino" ] && rm -rf "$_lock"
+  uf_lock_release "$_lock" "$_lock_ino" "$_lock_hb"
 }
 # 本地测试 source 时只加载函数，不进主循环
 if [ -n "$UNIVERSAL_FORWARD_LIB" ]; then return 0 2>/dev/null || exit 0; fi

@@ -6,8 +6,20 @@
 case "$0" in */*) MODDIR=${0%/*};; *) MODDIR=.;; esac
 MODDIR=$(cd "$MODDIR" && pwd)
 DATA=/data/adb/universal_forward
+# 模块禁用(disable 标记):手动运行也不拉守护,与 watchdog/restart 口径一致
+if [ -f "$MODDIR/disable" ]; then
+  echo "$(date '+%F %T') service: disable 标记存在，不拉守护" >>"$DATA/forward.log" 2>/dev/null
+  exit 0
+fi
+. "$MODDIR/ts-find.sh" # tailscale CLI 自动发现（合集/Shellscaled/独立模块），不写死合集目录
 MAPCONF=$DATA/mappings.conf
 mkdir -p "$DATA/wrappers" "$DATA/state"
+# 主循环心跳：每轮 touch，watchdog 查 mtime 超 180 秒判假死重启（见 watchdog.sh）。
+# 正常主循环 1 秒一轮；同步阻塞项都有界（unlock 计数 timeout 10、supervise 逐行
+# touch、route/reflect/bootlog/reloc2 已后台化），180 秒阈值不会误杀正常长任务。
+HB_FILE="$DATA/state/service.heartbeat"
+hb_write() { printf '%s %s\n' "$$" "$(date +%s)" > "$HB_FILE.tmp.$$" 2>/dev/null && mv "$HB_FILE.tmp.$$" "$HB_FILE" 2>/dev/null; }
+hb_touch() { touch "$HB_FILE" 2>/dev/null; }
 # 旧数据迁移（surge_forward 为改名前旧路径，仅迁移兼容）：逐文件迁移，新目录缺哪个迁哪个、
 # 已有不覆盖（任一配置存在不再整段跳过），旧目录保留不删
 _mig=0
@@ -42,9 +54,17 @@ done
 echo $$ > "$SLOCK/pid" 2>/dev/null
 SLOCK_INO=$(stat -c %i "$SLOCK" 2>/dev/null)
 echo $$ > "$DATA/service.pid"
-# 等开机完成，最多 2 分钟（手动重启时不等死）
+hb_write
+# 等开机完成，最多 2 分钟（手动重启时不等死）；等待期间续心跳，watchdog 不误判假死
 n=0
-while [ "$(timeout 3 getprop sys.boot_completed 2>/dev/null)" != "1" ] && [ $n -lt 60 ]; do sleep 2; n=$((n+1)); done
+while [ "$(timeout 3 getprop sys.boot_completed 2>/dev/null)" != "1" ] && [ $n -lt 60 ]; do hb_touch; sleep 2; n=$((n+1)); done
+# 看门狗开机拉起(此前只在 restart 结尾拉,开机后守护死了无人拉):disable/watchdog_disabled 时不拉;
+# ps 查重复 + watchdog 自身 mkdir 单实例锁双防重复实例
+if [ ! -f "$MODDIR/disable" ] && [ ! -f "$DATA/state/watchdog_disabled" ]; then
+  if ! ps -A -o args 2>/dev/null | grep -q '[u]niversal_forward/watchdog.sh'; then
+    setsid /system/bin/sh "$MODDIR/watchdog.sh" >>"$DATA/forward.log" 2>&1 < /dev/null &
+  fi
+fi
 # 载入功能函数库(只加载函数,不进各自独立主循环)
 UNIVERSAL_FORWARD_LIB=1; UNIVERSAL_FORWARD_MOD=$MODDIR; UNIVERSAL_FORWARD_DATA=$DATA; export UNIVERSAL_FORWARD_LIB UNIVERSAL_FORWARD_MOD UNIVERSAL_FORWARD_DATA
 . "$MODDIR/sms.sh"
@@ -56,28 +76,58 @@ echo $$ > "$DATA/sms.pid"; echo $$ > "$DATA/mail.pid"; echo $$ > "$DATA/autoback
 sms_init
 autobackup_init
 TASK_SEQ=0; SMS_TASK=""; MAIL_TASK=""; LOC_TASK=""; BACK_TASK=""
+GUARD_TASK=""; REFLECT_TASK=""; RELOC_TASK=""
 SMS_START=0; MAIL_START=0; LOC_START=0; BACK_START=0
+GUARD_START=0; REFLECT_START=0; RELOC_START=0
 SHUT_START=0; SHUT_FAIL=0; SHUT_NEXT=0
 loopn=0; _gl_tick=0; _uf_base=""
 task_alive() { [ -n "$1" ] && kill -0 "$1" 2>/dev/null; }
+# tree_pids <pid>：输出该进程整棵子孙树 pid（含根）
+tree_pids() {
+  _tp_pids="$1"; _tp_frontier="$1"
+  while [ -n "$_tp_frontier" ]; do
+    _tp_next=""
+    for _tp_p in $_tp_frontier; do
+      for _tp_c in $(ps -A -o pid,ppid 2>/dev/null | awk -v g="$_tp_p" '$2==g{print $1}'); do
+        case " $_tp_pids " in *" $_tp_c "*) ;; *) _tp_pids="$_tp_pids $_tp_c"; _tp_next="$_tp_next $_tp_c" ;; esac
+      done
+    done
+    _tp_frontier=$_tp_next
+  done
+  printf '%s' "$_tp_pids"
+}
 # kill_tree <pid>：递归杀子孙进程（先 TERM 整棵树，等 2 秒未退再 KILL），防 logcat/curl 等孙进程残留
 kill_tree() {
   case "$1" in ''|*[!0-9]*) return 0 ;; esac
   [ "$1" = "$$" ] && return 0
-  _kt_pids="$1"; _kt_frontier="$1"
-  while [ -n "$_kt_frontier" ]; do
-    _kt_next=""
-    for _kt_p in $_kt_frontier; do
-      for _kt_c in $(ps -A -o pid,ppid 2>/dev/null | awk -v g="$_kt_p" '$2==g{print $1}'); do
-        case " $_kt_pids " in *" $_kt_c "*) ;; *) _kt_pids="$_kt_pids $_kt_c"; _kt_next="$_kt_next $_kt_c" ;; esac
-      done
-    done
-    _kt_frontier=$_kt_next
-  done
+  _kt_pids=$(tree_pids "$1")
   for _kt_p in $_kt_pids; do kill "$_kt_p" 2>/dev/null; done
   _kt_n=0
   while [ $_kt_n -lt 20 ] && kill -0 "$1" 2>/dev/null; do sleep 0.1 2>/dev/null || sleep 1; _kt_n=$((_kt_n+1)); done
   for _kt_p in $_kt_pids; do kill -9 "$_kt_p" 2>/dev/null; done
+}
+# kill_trees <pid...>：多棵树先全体 TERM、统一等宽限、再 KILL 幸存者。
+# cleanup 用：逐棵 kill_tree 顺序等根进程退，任务多时 cleanup 拖数秒，
+# restart 宽限内跑不完就会被 -9 腰斩留孙进程；并行后只等最慢一棵
+kill_trees() {
+  _kts_all=""
+  for _kts_r in "$@"; do
+    case "$_kts_r" in ''|*[!0-9]*) continue ;; esac
+    [ "$_kts_r" = "$$" ] && continue
+    for _kts_p in $(tree_pids "$_kts_r"); do
+      case " $_kts_all " in *" $_kts_p "*) ;; *) _kts_all="$_kts_all $_kts_p" ;; esac
+    done
+  done
+  [ -n "$_kts_all" ] || return 0
+  for _kts_p in $_kts_all; do kill "$_kts_p" 2>/dev/null; done
+  _kts_n=0
+  while [ $_kts_n -lt 20 ]; do
+    _kts_alive=0
+    for _kts_p in $_kts_all; do kill -0 "$_kts_p" 2>/dev/null && _kts_alive=1; done
+    [ "$_kts_alive" = "0" ] && return 0
+    sleep 0.1 2>/dev/null || sleep 1; _kts_n=$((_kts_n+1))
+  done
+  for _kts_p in $_kts_all; do kill -9 "$_kts_p" 2>/dev/null; done
 }
 # norm_port <纯数字>：去前导零规范化（08463 与 8463 是同一端口，冲突/判重按数值比）
 norm_port() { _np=$1; while case "$_np" in 0?*) true;; *) false;; esac; do _np=${_np#0}; done; printf '%s' "${_np:-0}"; }
@@ -139,12 +189,8 @@ is_tailnet_ip() {
   case "$_it_o2" in ''|*[!0-9]*) return 1;; esac
   [ "$_it_o2" -ge 64 ] && [ "$_it_o2" -le 127 ]
 }
-# forward.log 超 1MB 轮转（mv .1 只留一份）
-rotate_forward_log() {
-  if [ "$(stat -c %s "$DATA/forward.log" 2>/dev/null || echo 0)" -gt 1048576 ]; then
-    mv "$DATA/forward.log" "$DATA/forward.log.1" 2>/dev/null
-  fi
-}
+# forward.log 超 1MB 轮转（copytruncate 留 .1 一份，不换 inode，监听进程继续写同一文件）
+rotate_forward_log() { rotate_log_copytruncate "$DATA/forward.log" 1048576; }
 # 关机/电源菜单 logcat 监听(外部工具进程,守护子壳承载管线)
 ( TASK_ID=shutdown; shutdown_guard $$ ) >>"$DATA/sms.log" 2>&1 < /dev/null &
 SHUT_PID=$!; SHUT_START=$(date +%s)
@@ -154,7 +200,8 @@ TAILIP=""
 if grep -qE ' (tailnet|both)( |$)' "$MAPCONF" 2>/dev/null; then
   n=0
   while [ $n -lt 30 ]; do
-    TAILIP=$(timeout 3 /data/adb/modules/ts_ssh_gateway/bin/tailscale ip -4 2>/dev/null | head -n 1)
+    hb_touch
+    TAILIP=$(uf_ts_ip)
     [ -n "$TAILIP" ] && break
     sleep 2; n=$((n+1))
   done
@@ -197,7 +244,7 @@ mux_handles() { [ "$1" != "1" ] || [ "$2" = "both" ]; }
 start_mux() { # 按当前 MUX_SPEC 拉起 net-mux，pid 写 MUX_PID 与 state/net-mux.pid；无 spec 行则不拉
   MUX_PID=""
   if [ ! -s "$MUX_SPEC" ]; then rm -f "$STATE/net-mux.pid" 2>/dev/null; return 1; fi
-  "$MODDIR/bin/net-mux" -spec "$MUX_SPEC" -log "$DATA/forward.log" -moddir "$MODDIR" >>"$DATA/forward.log" 2>&1 < /dev/null &
+  uf_ts_discover; NET_MUX_TAILSCALE=$UF_TS_BIN NET_MUX_TAILSCALE_SOCKET=$UF_TS_SOCK "$MODDIR/bin/net-mux" -spec "$MUX_SPEC" -log "$DATA/forward.log" -moddir "$MODDIR" >>"$DATA/forward.log" 2>&1 < /dev/null &
   MUX_PID=$!
   echo "$MUX_PID" > "$STATE/net-mux.pid" 2>/dev/null
   # 验活：秒退（bind 全失败/本体坏）清 stale pid 并报失败，调用方退避重试，不假报在跑
@@ -215,30 +262,40 @@ start_udp() { # UDP 原始转发:rev-proxy -proto udp,上游主机名由其按�
   [ -x "$MODDIR/bin/rev-proxy" ] || return 1
   _uhost=$M_NODE
   if [ "$M_PROXY" = "1" ] && [ -n "$M_UPSTREAM" ]; then _uhost=$M_UPSTREAM; fi
-  "$MODDIR/bin/rev-proxy" -proto udp -listen "$M_CURBIND:$M_LPORT" -upstream "$_uhost:$M_TPORT" -fallback "$M_FALLBACK" -name "$M_NAME" >>"$DATA/forward.log" 2>&1 < /dev/null &
+  uf_ts_discover; REV_PROXY_TAILSCALE=$UF_TS_BIN REV_PROXY_TAILSCALE_SOCKET=$UF_TS_SOCK "$MODDIR/bin/rev-proxy" -proto udp -listen "$M_CURBIND:$M_LPORT" -upstream "$_uhost:$M_TPORT" -fallback "$M_FALLBACK" -name "$M_NAME" >>"$DATA/forward.log" 2>&1 < /dev/null &
   M_PID2=$!
 }
 start_tcp_one() { # $1=监听地址;结果 pid 写 _ST_PID(反代用已解析的 UP,原始转发用 WRAP)
   _ST_PID=""
   if [ "$M_PROXY" = "1" ]; then
-    "$MODDIR/bin/rev-proxy" -listen "$1:$M_LPORT" -upstream "$UP:$M_TPORT" -scheme "$M_SCHEME" -host "$M_HOSTRW" -name "$M_NAME" >>"$DATA/forward.log" 2>&1 < /dev/null &
+    uf_ts_discover; REV_PROXY_TAILSCALE=$UF_TS_BIN REV_PROXY_TAILSCALE_SOCKET=$UF_TS_SOCK "$MODDIR/bin/rev-proxy" -listen "$1:$M_LPORT" -upstream "$UP:$M_TPORT" -scheme "$M_SCHEME" -host "$M_HOSTRW" -name "$M_NAME" >>"$DATA/forward.log" 2>&1 < /dev/null &
   else
     /data/adb/ksu/bin/busybox nc -lk -s "$1" -p "$M_LPORT" -e "$WRAP" >>"$DATA/forward.log" 2>&1 < /dev/null &
   fi
   _ST_PID=$!
 }
+# tailscale status 每轮只取一次缓存：原先每条 proxy 映射各调一次 timeout 3，
+# tailscale 卡住时 supervise 一轮 N 条映射堵 N*3 秒、主循环全停
+TS_CACHE=""; TS_CACHE_DONE=0
+ts_status_cached() { # 结果写全局 TS_CACHE；必须主壳直接调（$() 子壳缓存传不回来）
+  if [ "$TS_CACHE_DONE" != "1" ]; then
+    TS_CACHE=$(uf_ts_status)
+    TS_CACHE_DONE=1
+  fi
+}
 prep_mapping() { # 拉起TCP监听前的准备:反代解析上游UP/原始转发写WRAP;解析失败返回1
   if [ "$M_PROXY" = "1" ]; then
+    ts_status_cached
     UP=$M_UPSTREAM
     # 上游写死尾网 IP 时节点 IP 会变(2026-12-26 pipe-ios 旧尾网IP->新尾网IP 连不上):
     # 节点名能解析就以解析结果为准,写死 IP 只作解析失败兜底
     case "$UP" in ''|100.*)
-      _res=$(timeout 3 /data/adb/modules/ts_ssh_gateway/bin/tailscale status 2>/dev/null | awk -v n="$M_NODE" '$2==n{print $1; exit}')
+      _res=$(printf '%s\n' "$TS_CACHE" | awk -v n="$M_NODE" '$2==n{print $1; exit}')
       case "$_res" in ''|*[!0-9.]*) ;; *) UP=$_res ;; esac
       ;;
     esac
     if [ -z "$UP" ]; then
-      UP=$(timeout 3 /data/adb/modules/ts_ssh_gateway/bin/tailscale status 2>/dev/null | awk -v n="$M_NODE" '$2==n{print $1; exit}')
+      UP=$(printf '%s\n' "$TS_CACHE" | awk -v n="$M_NODE" '$2==n{print $1; exit}')
       case "$UP" in ''|*[!0-9.]*) UP="" ;; esac
     fi
     if [ -z "$UP" ]; then
@@ -283,8 +340,10 @@ start_mapping() {
   if [ "$M_PROTO" = "both" ]; then start_udp; fi
 }
 : > "$RUNTIME.tmp.$$"; : > "$DATA/pids"
+TS_CACHE_DONE=0
 seen_names=" "; seen_ports=" "
 while read -r name lport node tport enabled fallback bind proxy scheme hostrw upstream icon proto || [ -n "$name" ]; do
+  hb_touch # 初始拉映射逐条续心跳（prep 解析每条最坏数秒）
   bind=$(printf '%s' "$bind" | tr -d '\r'); enabled=$(printf '%s' "$enabled" | tr -d '\r')
   upstream=$(printf '%s' "$upstream" | tr -d '\r')
   proto=$(printf '%s' "$proto" | tr -d '\r')
@@ -390,9 +449,10 @@ if mux_enabled; then MUX_MODE=mux; else MUX_MODE=legacy; fi
 # supervise_mappings <check_tailnet_ip 0|1>: 监听死了拉起;tailnet IP 变了换绑
 supervise_mappings() {
   [ -f "$RUNTIME" ] || return 0
+  TS_CACHE_DONE=0 # 本轮 status 缓存失效，首条需要时取一次
   _sm_newip=""
   if [ "$1" = "1" ]; then
-    _sm_newip=$(timeout 3 /data/adb/modules/ts_ssh_gateway/bin/tailscale ip -4 2>/dev/null | head -n 1)
+    _sm_newip=$(uf_ts_ip)
     case "$_sm_newip" in ''|*[!0-9.]*) _sm_newip="";; esac
   fi
   # 回退开关运行时切换防双跑：mux<->legacy 切换时先杀另一路再拉本路，不等 restart
@@ -461,6 +521,7 @@ supervise_mappings() {
   : > "$RUNTIME.tmp.$$"; : > "$DATA/pids.tmp.$$"
   while IFS='|' read -r M_NAME M_LPORT M_NODE M_TPORT M_FALLBACK M_BIND M_PROXY M_SCHEME M_HOSTRW M_UPSTREAM M_CURBIND M_PID M_PROTO M_PID2 M_PID3 || [ -n "$M_NAME" ]; do
     [ -n "$M_NAME" ] || continue
+    hb_touch # supervise 逐行续心跳：多条映射同时换绑/重启时主循环虽忙但不假死
     case "$M_PROTO" in udp|both) ;; *) M_PROTO=tcp ;; esac
     case "$M_LPORT" in ''|*[!0-9]*) ;; *) M_LPORT=$(norm_port "$M_LPORT") ;; esac
     if [ "$_mode_switched" = "1" ] && [ -n "$_old_mux_pid" ]; then
@@ -535,7 +596,8 @@ supervise_mappings() {
     _chk_up=0; case "$M_UPSTREAM" in ''|100.*) _chk_up=1 ;; esac
     if [ "$_chk_up" = "1" ] && [ "$M_PROXY" = "1" ] && [ -n "$M_PID" ] && kill -0 "$M_PID" 2>/dev/null; then
       _cur=$(timeout 1 head -c 4096 "/proc/$M_PID/cmdline" 2>/dev/null | tr '\0' ' ' | sed -n 's/.*-upstream \([0-9.]*\):.*/\1/p') # 限长+超时,防 tr 读 cmdline 卡住空转
-      _res=$(timeout 3 /data/adb/modules/ts_ssh_gateway/bin/tailscale status 2>/dev/null | awk -v n="$M_NODE" '$2==n{print $1; exit}')
+      ts_status_cached
+      _res=$(printf '%s\n' "$TS_CACHE" | awk -v n="$M_NODE" '$2==n{print $1; exit}')
       case "$_res" in ''|*[!0-9.]*) _res="" ;; esac
       if [ -n "$_res" ] && [ -n "$_cur" ] && [ "$_res" != "$_cur" ]; then
         echo "$(date '+%F %T') 反代上游 IP 变化 $_cur -> $_res 映射=$M_NAME 重启反代" >>"$DATA/forward.log"
@@ -660,7 +722,7 @@ update_desc() {
   done
   [ "$(conf_val loc_enabled)" = "1" ] && loc=🟢
   DESC=""; OFF=""
-  for item in "${mail}邮件转发" "${sms}短信转发" "${loc}定位转发" "${fw}回环转发"; do
+  for item in "${mail}邮件转发" "${sms}短信转发" "${loc}定位转发" "${fw}映射转发"; do
     case "$item" in
       🟢*) DESC="${DESC:+$DESC、}$item" ;;
       *) OFF="${OFF:+$OFF、}$item" ;;
@@ -674,35 +736,48 @@ update_desc() {
   fi
   for PROP in "$MODDIR/module.prop" "/data/adb/modules_update/universal_forward/module.prop"; do
     [ -f "$PROP" ] || continue
-    CUR=$(grep '^description=' "$PROP" 2>/dev/null | head -1 | cut -d= -f2-)
+    CUR=$(grep -a '^description=' "$PROP" 2>/dev/null | head -1 | cut -d= -f2-)
     [ "$CUR" = "$DESC" ] && continue
     TMP="$PROP.tmp.$$"
-    grep -v '^description=' "$PROP" 2>/dev/null > "$TMP" 2>/dev/null
+    grep -av '^description=' "$PROP" 2>/dev/null > "$TMP" 2>/dev/null
     printf 'description=%s\n' "$DESC" >> "$TMP"
     chmod 644 "$TMP" 2>/dev/null
     mv "$TMP" "$PROP" 2>/dev/null
   done
 }
-reflect_guard() { timeout 30 sh "$MODDIR/reflect.sh" >/dev/null 2>&1; } # Loon反射保活(通用件,配置reflect.conf)
+reflect_guard() { timeout 60 sh "$MODDIR/reflect.sh" >>"$DATA/forward.log" 2>&1; } # Loon反射保活(通用件,配置reflect.conf)；后台任务跑，锁等待+apply 最坏数十秒不堵主循环，失败原因进 forward.log
 bootlog_guard() { timeout 15 sh "$MODDIR/bootlog.sh" >/dev/null 2>&1; } # 记录开机时间只读快照(开关state/bootlog_enabled)
+uf_ip8999_ensure() { # <family:空|-6> <to> <lookup表>:确保本模块 8999 规则唯一且表号正确
+  _uf_rules=$(timeout 3 ip $1 rule show 2>/dev/null | grep '^8999:')
+  _uf_ours=$(printf '%s\n' "$_uf_rules" | grep -F "to $2 lookup ")
+  _uf_foreign=$(printf '%s\n' "$_uf_rules" | grep -vF "to $2 lookup " | grep -v '^$')
+  if [ -n "$_uf_foreign" ]; then
+    # 他人占用 8999:不删不叠加同优先级规则,同一占用只记一次日志防刷屏
+    _uf_mark="$DATA/state/.ip8999-foreign${1}"
+    if [ "$(cat "$_uf_mark" 2>/dev/null)" != "$_uf_foreign" ]; then
+      printf '%s' "$_uf_foreign" > "$_uf_mark" 2>/dev/null
+      echo "$(date '+%F %T') ip rule 8999 已被他人规则占用,不删除不抢占: $_uf_foreign" >>"$DATA/forward.log"
+    fi
+    return 0
+  fi
+  rm -f "$DATA/state/.ip8999-foreign${1}" 2>/dev/null
+  _uf_good=0
+  for _uf_tbl in $(printf '%s\n' "$_uf_ours" | sed -n 's/.* lookup \([0-9][0-9]*\).*/\1/p'); do
+    if [ "$_uf_tbl" = "$3" ] && [ "$_uf_good" = "0" ]; then _uf_good=1
+    else timeout 3 ip $1 rule del priority 8999 to "$2" lookup "$_uf_tbl" 2>/dev/null; fi
+  done
+  [ "$_uf_good" = "1" ] || timeout 3 ip $1 rule add priority 8999 to "$2" lookup "$3" 2>/dev/null
+}
 route_guard() { # 尾网路由守护+删 BOX root REJECT(原 service 30 秒循环)
   if timeout 3 ip link show tailscale0 >/dev/null 2>&1; then
     TBL=$(timeout 3 ip route show table all 2>/dev/null | awk '/dev tailscale0/ {for(i=1;i<=NF;i++) if($i=="table") {print $(i+1); exit}}')
     case "$TBL" in ''|*[!0-9]*) TBL="";; esac
     if [ -n "$TBL" ]; then
-      # 校验lookup表号:tailscale重启表号变了,旧规则指向不存在的表要删掉重加
-      if timeout 3 ip rule show 2>/dev/null | grep -q '^8999:.*to 100\.64\.0\.0/10'; then
-        timeout 3 ip rule show 2>/dev/null | grep -q "^8999:.*to 100\.64\.0\.0/10 lookup $TBL\( \|$\)" \
-          || { timeout 3 ip rule del priority 8999 2>/dev/null; timeout 3 ip rule add priority 8999 to 100.64.0.0/10 lookup "$TBL" 2>/dev/null; }
-      else
-        timeout 3 ip rule add priority 8999 to 100.64.0.0/10 lookup "$TBL" 2>/dev/null
-      fi
-      if timeout 3 ip -6 rule show 2>/dev/null | grep -q '^8999:.*to fd7a:115c:a1e0::/48'; then
-        timeout 3 ip -6 rule show 2>/dev/null | grep -q "^8999:.*to fd7a:115c:a1e0::/48 lookup $TBL\( \|$\)" \
-          || { timeout 3 ip -6 rule del priority 8999 2>/dev/null; timeout 3 ip -6 rule add priority 8999 to fd7a:115c:a1e0::/48 lookup "$TBL" 2>/dev/null; }
-      else
-        timeout 3 ip -6 rule add priority 8999 to fd7a:115c:a1e0::/48 lookup "$TBL" 2>/dev/null
-      fi
+      # 校验lookup表号:tailscale重启表号变了,旧规则指向不存在的表要删掉重加。
+      # 归属校验:8999 被他人规则占用时不删不抢(只记一次日志),删除只带完整
+      # selector(priority+to+lookup),绝不裸 del priority 误删他人同优先级规则
+      uf_ip8999_ensure "" 100.64.0.0/10 "$TBL"
+      uf_ip8999_ensure -6 fd7a:115c:a1e0::/48 "$TBL"
     fi
   fi
   while timeout 3 iptables -C OUTPUT -d 127.0.0.1/32 -p tcp -m owner --uid-owner 0 --gid-owner 0 -m tcp --dport 9797 -j REJECT --reject-with icmp-port-unreachable 2>/dev/null; do
@@ -710,21 +785,27 @@ route_guard() { # 尾网路由守护+删 BOX root REJECT(原 service 30 秒循�
   done
 }
 cleanup() {
-  # 递归杀子孙（logcat/curl/mail-tool 等），不只杀子壳留孙进程
-  for _cl_p in "$SMS_TASK" "$MAIL_TASK" "$LOC_TASK" "$BACK_TASK" "$SHUT_PID" $(cat "$DATA/state/reloc2.pid" 2>/dev/null) $(cat "$DATA/pids" 2>/dev/null); do
-    kill_tree "$_cl_p"
-  done
+  # 递归杀子孙（logcat/curl/mail-tool 等），不只杀子壳留孙进程；
+  # 多棵树并行 TERM 等宽限，cleanup 尽快跑完，restart 不必 -9 腰斩
+  kill_trees "$SMS_TASK" "$MAIL_TASK" "$LOC_TASK" "$BACK_TASK" "$GUARD_TASK" "$REFLECT_TASK" "$RELOC_TASK" "$SHUT_PID" $(cat "$DATA/state/reloc2.pid" 2>/dev/null) $(cat "$DATA/pids" 2>/dev/null)
   # 只删自己的 pid 文件/锁（内容/inode 比对，不误删接替守护的）
   for _cl_f in service.pid sms.pid mail.pid autobackup.pid; do
     [ "$(cat "$DATA/$_cl_f" 2>/dev/null)" = "$$" ] && rm -f "$DATA/$_cl_f"
   done
   [ "$(cat "$STATE/locguard.pid" 2>/dev/null)" = "$SHUT_PID" ] && rm -f "$STATE/locguard.pid"
   [ "$(stat -c %i "$SLOCK" 2>/dev/null)" = "$SLOCK_INO" ] && rm -rf "$SLOCK" 2>/dev/null
+  [ "$(awk '{print $1}' "$HB_FILE" 2>/dev/null)" = "$$" ] && rm -f "$HB_FILE" 2>/dev/null
   exit 0
 }
 trap cleanup INT TERM
 rotate_forward_log
-route_guard; reflect_guard; bootlog_guard; update_desc
+# route/reflect/bootlog/desc 后台跑（忙则跳过本轮）：同步跑最坏 route 数十秒+
+# reflect 60 秒+bootlog 15 秒，主循环短信/定位调度全停；后台后互不阻塞
+TASK_SEQ=$((TASK_SEQ+1))
+( TASK_ID="guard$TASK_SEQ"; route_guard; bootlog_guard; update_desc ) >>"$DATA/forward.log" 2>&1 < /dev/null &
+GUARD_TASK=$!; GUARD_START=$(date +%s)
+( TASK_ID="reflect$TASK_SEQ"; reflect_guard ) >>"$DATA/forward.log" 2>&1 < /dev/null &
+REFLECT_TASK=$!; REFLECT_START=$(date +%s)
 # 邮件扫描调度状态(等同原 wait_scan:先等满间隔,关闭后改回立刻扫,改短立刻按新间隔)
 mail_wait_start=$(date +%s); mail_was_off=0
 # 自动备份启动先查一次(原 autobackup 循环立即检查)
@@ -736,9 +817,11 @@ UNLOCK_BG=1; unlock_fail_tick; UNLOCK_BG=""
 now=$(date +%s)
 next_sms=$((now+5)); next_loc=$((now+5)); next_unlock=$((now+3)); next_mailchk=$((now+5))
 next_route=$((now+30)); next_backup=$((now+3600)); next_map=$((now+5)); next_probe=$((now+60)); next_reloc2=$((now+3))
+hb_write
 while true; do
   sleep 1
   now=$(date +%s)
+  hb_touch
   if [ "$now" -ge "$next_sms" ]; then
     next_sms=$((now+5)); loopn=$((loopn+1))
     if ! task_alive "$SMS_TASK"; then
@@ -771,13 +854,8 @@ while true; do
         TASK_SEQ=$((TASK_SEQ+1))
         ( TASK_ID="mail$TASK_SEQ"; scan_all ) >>"$DATA/mail.log" 2>&1 < /dev/null &
         MAIL_TASK=$!; MAIL_START=$now
-        # scan_all 锁 pid 写的是 $$ (守护);改成任务真 pid,任务被杀时锁可回收
-        _lk_n=0
-        while [ $_lk_n -lt 10 ]; do
-          if [ -f "$STATE/mail_scan.lock/pid" ]; then echo "$MAIL_TASK" > "$STATE/mail_scan.lock/pid" 2>/dev/null; break; fi
-          task_alive "$MAIL_TASK" || break
-          sleep 0.2 2>/dev/null || sleep 1; _lk_n=$((_lk_n+1))
-        done
+        # scan_all 锁 pid 由持锁任务自己写真 pid+心跳（uf_lock_claim）；
+        # 守护不再事后改写 pid 文件：等锁中的任务改写会覆盖真正持锁者的 pid
       fi
     fi
   fi
@@ -786,7 +864,16 @@ while true; do
       next_route=$((now+30)); next_map=$((now+5))
       supervise_mappings 1
       rotate_forward_log
-      route_guard; reflect_guard; bootlog_guard; update_desc
+      if ! task_alive "$GUARD_TASK"; then
+        TASK_SEQ=$((TASK_SEQ+1))
+        ( TASK_ID="guard$TASK_SEQ"; route_guard; bootlog_guard; update_desc ) >>"$DATA/forward.log" 2>&1 < /dev/null &
+        GUARD_TASK=$!; GUARD_START=$now
+      fi
+      if ! task_alive "$REFLECT_TASK"; then
+        TASK_SEQ=$((TASK_SEQ+1))
+        ( TASK_ID="reflect$TASK_SEQ"; reflect_guard ) >>"$DATA/forward.log" 2>&1 < /dev/null &
+        REFLECT_TASK=$!; REFLECT_START=$now
+      fi
     else
       next_map=$((now+5))
       supervise_mappings 0
@@ -794,7 +881,11 @@ while true; do
   fi
   if [ "$now" -ge "$next_reloc2" ]; then
     next_reloc2=$((now+10))
-    timeout 15 sh "$MODDIR/reloc2.sh" apply >/dev/null 2>&1 # Reloc2 开关巡检：开才常驻、关就停、尾网IP变换绑
+    # Reloc2 开关巡检后台跑（忙则跳过）：同步 timeout 15 会堵主循环最坏 15 秒
+    if ! task_alive "$RELOC_TASK"; then
+      ( timeout 15 sh "$MODDIR/reloc2.sh" apply >/dev/null 2>&1 ) >>"$DATA/forward.log" 2>&1 < /dev/null &
+      RELOC_TASK=$!; RELOC_START=$now
+    fi
   fi
   if [ "$now" -ge "$next_probe" ]; then
     next_probe=$((now+300))
@@ -820,6 +911,15 @@ while true; do
   fi
   if task_alive "$BACK_TASK" && [ "$BACK_START" -gt 0 ] && [ $((now - BACK_START)) -gt 1200 ]; then
     echo "$(date '+%F %T') autobackup 任务超1200秒疑似卡死，杀掉重调度" >>"$DATA/forward.log"; kill_tree "$BACK_TASK"; BACK_TASK=""
+  fi
+  if task_alive "$GUARD_TASK" && [ "$GUARD_START" -gt 0 ] && [ $((now - GUARD_START)) -gt 180 ]; then
+    echo "$(date '+%F %T') guard(route/bootlog/desc) 任务超180秒疑似卡死，杀掉重调度" >>"$DATA/forward.log"; kill_tree "$GUARD_TASK"; GUARD_TASK=""
+  fi
+  if task_alive "$REFLECT_TASK" && [ "$REFLECT_START" -gt 0 ] && [ $((now - REFLECT_START)) -gt 180 ]; then
+    echo "$(date '+%F %T') reflect 任务超180秒疑似卡死，杀掉重调度" >>"$DATA/forward.log"; kill_tree "$REFLECT_TASK"; REFLECT_TASK=""
+  fi
+  if task_alive "$RELOC_TASK" && [ "$RELOC_START" -gt 0 ] && [ $((now - RELOC_START)) -gt 60 ]; then
+    echo "$(date '+%F %T') reloc2 apply 任务超60秒疑似卡死，杀掉重调度" >>"$DATA/forward.log"; kill_tree "$RELOC_TASK"; RELOC_TASK=""
   fi
   # 关机监听子壳死了拉起（respawn 退避：秒退反复时 0/5/10/20/40/60 秒间隔，活满60秒清计数）
   if ! task_alive "$SHUT_PID"; then

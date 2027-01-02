@@ -10,6 +10,7 @@ BIN="$MODDIR/bin/reloc2"
 FLAG="$DATA/state/reloc2.enabled"
 PIDF="$DATA/state/reloc2.pid"
 IPF="$DATA/state/reloc2.ip"
+BINIDF="$DATA/state/reloc2.binid"
 LOG="$DATA/reloc2.log"
 STATEFILE="$DATA/state/reloc-state.json"
 CONF="$DATA/state/reloc2.conf"
@@ -32,14 +33,22 @@ reloc2_pid() {
     echo "$_p"
   fi
 }
+reloc2_bin_id() { # 当前 bin/reloc2 身份:sha256(无 sha256sum 时 inode+size+mtime)
+  _h=$(sha256sum "$BIN" 2>/dev/null | awk '{print $1}')
+  case "$_h" in ????????????????????????????????????????????????????????????????) echo "$_h"; return;; esac
+  stat -c '%i-%s-%Y' "$BIN" 2>/dev/null
+}
+reloc2_bin_changed() { # <pid>:运行中进程的二进制已被换掉返回0
+  _exe=$(readlink "/proc/$1/exe" 2>/dev/null)
+  case "$_exe" in *' (deleted)') return 0;; "$BIN") ;; '') ;; *) return 0;; esac
+  _recorded=$(cat "$BINIDF" 2>/dev/null)
+  [ -n "$_recorded" ] || return 0 # 无记录(旧版拉起的进程):换一次进程并记录,之后只在真换二进制时换
+  [ "$(reloc2_bin_id)" != "$_recorded" ]
+}
+. "$MODDIR/ts-find.sh"
 tail_ip() {
-  _ip=$(timeout 3 /data/adb/modules/ts_ssh_gateway/bin/tailscale ip -4 2>/dev/null | head -n 1)
+  _ip=$(uf_ts_ip)
   case "$_ip" in 100.*) echo "$_ip"; return;; esac
-  for _ts in $(command -v tailscale 2>/dev/null) /data/adb/modules/*/bin/tailscale; do
-    [ -x "$_ts" ] || continue
-    _ip=$(timeout 3 "$_ts" ip -4 2>/dev/null | head -n 1)
-    case "$_ip" in 100.*) echo "$_ip"; return;; esac
-  done
   _ip=$(ip -4 addr show tailscale0 2>/dev/null | sed -n 's/.*inet \(100\.[0-9.]*\)\/.*/\1/p' | head -n 1)
   case "$_ip" in 100.*) echo "$_ip";; esac
 }
@@ -78,13 +87,18 @@ reloc2_stop() {
   if [ -n "$_p" ]; then
     echo "$(date '+%F %T') reloc2 已停 pid=$_p" >>"$LOG"
   fi
-  rm -f "$PIDF" "$IPF"
+  rm -f "$PIDF" "$IPF" "$BINIDF"
+}
+rotate_reloc_log() { # reloc2.log 超 1MB copytruncate 轮转（留 .1）：运行中也轮，不换 inode 进程继续写同一文件
+  [ -f "$LOG" ] && [ ! -L "$LOG" ] || return 0
+  [ "$(stat -c %s "$LOG" 2>/dev/null || echo 0)" -gt 1048576 ] || return 0
+  cp "$LOG" "$LOG.1" 2>/dev/null && : > "$LOG" 2>/dev/null
 }
 reloc2_start() {
   # 先停旧进程并等真死+端口释放再拉新，防新进程 bind 失败秒退
   pkill -f "$MODDIR/bin/reloc2" 2>/dev/null
   wait_reloc2_gone; wait_reloc2_ports_free
-  [ -f "$LOG" ] && [ "$(wc -c <"$LOG" 2>/dev/null)" -gt 1048576 ] && mv "$LOG" "$LOG.1" 2>/dev/null
+  rotate_reloc_log
   touch "$LOG" 2>/dev/null; chmod 600 "$LOG" 2>/dev/null
   [ -x "$BIN" ] || { echo "$(date '+%F %T') reloc2 本体缺失 $BIN" >>"$LOG"; return 1; }
   _ip=$(tail_ip)
@@ -107,17 +121,22 @@ reloc2_start() {
   migrate_cgroup "$_p"
   sleep 1
   if kill -0 "$_p" 2>/dev/null; then
+    reloc2_bin_id > "$BINIDF" 2>/dev/null
     echo "$(date '+%F %T') reloc2 已启动 pid=$_p 监听 0.0.0.0:$PROXY_PORT + $_ip:$UI_PORT" >>"$LOG"
     return 0
   fi
   echo "$(date '+%F %T') reloc2 启动后退出，看上方日志" >>"$LOG"
-  rm -f "$PIDF" "$IPF"
+  rm -f "$PIDF" "$IPF" "$BINIDF"
   return 1
 }
 reloc2_apply() { # 按开关状态对齐进程；守护巡检与面板开关都走这里
+  rotate_reloc_log # 巡检每10秒顺带查日志上限，运行中不无限涨
   if [ "$(cat "$FLAG" 2>/dev/null)" = "1" ]; then
     _p=$(reloc2_pid)
-    if [ -n "$_p" ]; then
+    if [ -n "$_p" ] && reloc2_bin_changed "$_p"; then
+      echo "$(date '+%F %T') reloc2 二进制已更换,自动换进程 pid=$_p" >>"$LOG"
+      reloc2_stop; reloc2_start
+    elif [ -n "$_p" ]; then
       _ip=$(tail_ip); _cur=$(cat "$IPF" 2>/dev/null)
       if [ -n "$_ip" ] && [ "0.0.0.0:$PROXY_PORT:$_ip:$UI_PORT" != "$_cur" ]; then
         echo "$(date '+%F %T') reloc2 监听变化 $_cur -> 0.0.0.0:$PROXY_PORT+$_ip:$UI_PORT，换绑" >>"$LOG"
@@ -131,7 +150,7 @@ reloc2_apply() { # 按开关状态对齐进程；守护巡检与面板开关都�
   else
     # 关：pid 空但有孤儿进程也停（只在确有进程时走 stop，巡检每10秒不空转 pkill）
     if [ -n "$(reloc2_pid)" ] || pgrep -f "$MODDIR/bin/reloc2" >/dev/null 2>&1; then reloc2_stop; fi
-    rm -f "$PIDF" "$IPF"
+    rm -f "$PIDF" "$IPF" "$BINIDF"
   fi
 }
 # 并发锁：守护巡检与面板开关同时 apply 会双启动抢端口、误删 pid 文件
@@ -158,7 +177,8 @@ echo $$ > "$LOCK/pid" 2>/dev/null
 LOCK_INO=$(stat -c %i "$LOCK" 2>/dev/null)
 # cleanup 只删自己的锁（inode 比对，锁被回收接替后不误删新持有者的）
 trap '[ "$(stat -c %i "$LOCK" 2>/dev/null)" = "$LOCK_INO" ] && rm -rf "$LOCK"' EXIT
-trap '[ "$(stat -c %i "$LOCK" 2>/dev/null)" = "$LOCK_INO" ] && rm -rf "$LOCK"; exit 0' INT TERM
+trap '[ "$(stat -c %i "$LOCK" 2>/dev/null)" = "$LOCK_INO" ] && rm -rf "$LOCK"; trap - EXIT INT TERM; exit 130' INT
+trap '[ "$(stat -c %i "$LOCK" 2>/dev/null)" = "$LOCK_INO" ] && rm -rf "$LOCK"; trap - EXIT INT TERM; exit 143' TERM
 case "$1" in
   on)  echo 1 > "$FLAG"; reloc2_apply ;;
   off) echo 0 > "$FLAG"; reloc2_apply ;;

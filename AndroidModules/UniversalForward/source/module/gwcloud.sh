@@ -21,13 +21,24 @@ ENC_EN=$(wget_conf enc_enabled)
 case "$DAV_URL" in */|'') ;; *) DAV_URL="$DAV_URL/";; esac
 REMOTE="${DAV_URL}llo-gateway-backups/"
 NETRC="$DATA/state/.davnetrc.$$"
-cleanup() { rm -f "$NETRC" "$DATA/state/.davbody.$$" "$DATA/state"/.*.$$.dl "$DATA/state"/.*.$$.dec; }
-trap cleanup EXIT; trap 'cleanup; exit 0' INT TERM
-# 清理中途被杀/断电残留的下载/解密临时文件(含明文.dec);只清1小时以上的,不碰并发fetch的
-for _stale in "$DATA/state"/.*.dl "$DATA/state"/.*.dec; do
+cleanup() { rm -f "$NETRC" "$DATA/state/.davbody.$$" "$DATA/state/.davlist.$$" "$DATA/state"/.*.$$.dl "$DATA/state"/.*.$$.dec; }
+trap cleanup EXIT
+trap 'cleanup; trap - EXIT INT TERM; exit 130' INT
+trap 'cleanup; trap - EXIT INT TERM; exit 143' TERM
+# 清理中途被杀(-9)/断电残留的凭据/下载/解密临时文件(含 netrc 密码与明文.dec):
+# 文件名带属主 pid,属主已死或 pid 已复用到非 gwcloud 进程即清;属主还活着
+# (并发 gwcloud)不碰。pid 解析不出的只清 1 小时以上的
+for _stale in "$DATA/state"/.davnetrc.* "$DATA/state"/.davbody.* "$DATA/state"/.davlist.* "$DATA/state"/.*.dl "$DATA/state"/.*.dec; do
   [ -f "$_stale" ] || continue
-  _smt=$(stat -c %Y "$_stale" 2>/dev/null || echo 0); _snow=$(date +%s)
-  if [ "$_smt" -gt 0 ] && [ $((_snow - _smt)) -gt 3600 ]; then rm -f "$_stale"; fi
+  _sbase=${_stale##*/}; _sbase=${_sbase%.dl}; _sbase=${_sbase%.dec}
+  _spid=${_sbase##*.}
+  case "$_spid" in ''|*[!0-9]*)
+    _smt=$(stat -c %Y "$_stale" 2>/dev/null || echo 0); _snow=$(date +%s)
+    if [ "$_smt" -gt 0 ] && [ $((_snow - _smt)) -gt 3600 ]; then rm -f "$_stale"; fi ;;
+  *)
+    [ "$_spid" = "$$" ] && continue
+    timeout 1 grep -qa 'gwcloud[.]sh' "/proc/$_spid/cmdline" 2>/dev/null || rm -f "$_stale" ;;
+  esac
 done
 make_netrc() {
   [ -n "$DAV_URL" ] && [ -n "$DAV_USER" ] && [ -n "$DAV_PASS" ] || { echo "NO_CONF"; return 1; }
@@ -150,8 +161,8 @@ cmd_upload() {
   else
     ops "云端备份 $name"
   fi
-  # 云端自动备份只留最近 1 份；手动备份（backup- 前缀）不参与 keep-1、不自动删
-  cloud_list | grep -v '^backup-' | sort_backup_names | tail -n +2 | while read -r old; do
+  # 云端自动备份保留最近 3 份；手动备份（backup- 前缀）不参与轮转、不自动删
+  cloud_list | grep -v '^backup-' | sort_backup_names | tail -n +4 | while read -r old; do
     case "$old" in [0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9][0-9][0-9].tar.gz|[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9][0-9][0-9].tar.gz.enc)
       dav -X DELETE "$REMOTE$old" >/dev/null 2>&1 && ops "云端删除过时备份 $old";;
     esac
@@ -183,6 +194,47 @@ cmd_delete() {
   ops "云端删除备份 $name"
   echo "DELETE_OK $name"
 }
+validate_backup_tar() { # <file>：tar 可读 + 条目路径白名单（与面板恢复口径一致），防坏包/越界路径落盘
+  _vt_list="$DATA/state/.fetch-list.$$"
+  tar -tzf "$1" > "$_vt_list" 2>/dev/null || { rm -f "$_vt_list"; return 1; }
+  [ -s "$_vt_list" ] || { rm -f "$_vt_list"; return 1; }
+  while IFS= read -r _vt_p; do
+    case "/$_vt_p/" in */../*|*/./*) rm -f "$_vt_list"; return 1 ;; esac
+    case "$_vt_p" in
+      data/adb/shellscaled/state|data/adb/shellscaled/state/*|data/adb/vddropbear/config|data/adb/vddropbear/secret|data/adb/vddropbear/secret/*|data/misc_ce/0/vddropbear/secret|data/misc_ce/0/vddropbear/secret/*|data/adb/modules/vddropbear/common/vddropbear.sh|data/adb/universal_forward/mappings.conf|data/adb/universal_forward/sms.conf|data/adb/universal_forward/reflect.conf|data/adb/universal_forward/webdav.conf|data/adb/universal_forward/state/stats.conf|data/adb/surge_forward/mappings.conf|data/adb/surge_forward/sms.conf|data/adb/surge_forward/state/stats.conf) ;;
+      *) rm -f "$_vt_list"; return 1 ;;
+    esac
+  done < "$_vt_list"
+  grep -Eq '^data/adb/(universal_forward|surge_forward)/(mappings|sms)\.conf$' "$_vt_list" || { rm -f "$_vt_list"; return 1; }
+  rm -f "$_vt_list"; return 0
+}
+place_fetched() { # <tmp_plain> <plain_name>：校验已过才落盘；同名本地包不直接覆盖——
+  # 内容相同跳过，内容不同先把本地包改名保留（新时间戳名）再放入下载包
+  _pf_tmp=$1; _pf_name=$2; _pf_dest="$GW_DIR/$_pf_name"
+  [ -L "$_pf_dest" ] && rm -f "$_pf_dest"
+  if [ -f "$_pf_dest" ]; then
+    _pf_a=$(sha256sum "$_pf_tmp" 2>/dev/null | cut -d' ' -f1)
+    _pf_b=$(sha256sum "$_pf_dest" 2>/dev/null | cut -d' ' -f1)
+    if [ -n "$_pf_a" ] && [ "$_pf_a" = "$_pf_b" ]; then rm -f "$_pf_tmp"; return 0; fi
+    _pf_keep=$(date +%Y%m%d-%H%M%S)
+    while [ -e "$GW_DIR/$_pf_keep.tar.gz" ] || [ -e "$GW_DIR/$_pf_keep.tar.gz.enc" ] || [ -e "$GW_DIR/backup-$_pf_keep.tar.gz" ] || [ -e "$GW_DIR/backup-$_pf_keep.tar.gz.enc" ]; do
+      sleep 1; _pf_keep=$(date +%Y%m%d-%H%M%S)
+    done
+    mv "$_pf_dest" "$GW_DIR/$_pf_keep.tar.gz" 2>/dev/null || return 1
+    ops "云端备份下载同名冲突 本地包 $_pf_name 改名保留为 $_pf_keep.tar.gz"
+  fi
+  _pf_sz=$(stat -c %s "$_pf_tmp" 2>/dev/null || echo 0)
+  if ! mv "$_pf_tmp" "$_pf_dest" 2>/dev/null; then
+    # 跨文件系统 mv 可能因 setfilecon 报错但文件已完整：按大小判真假
+    if [ -f "$_pf_dest" ] && [ "$(stat -c %s "$_pf_dest" 2>/dev/null || echo -1)" = "$_pf_sz" ] && [ "$_pf_sz" != "0" ]; then
+      rm -f "$_pf_tmp"
+    else
+      rm -f "$_pf_tmp" "$_pf_dest"; return 1
+    fi
+  fi
+  chmod 600 "$_pf_dest" 2>/dev/null
+  return 0
+}
 cmd_fetch() {
   name=$1
   valid_backup_name "$name" || { echo "BAD_NAME"; return 1; }
@@ -203,12 +255,10 @@ cmd_fetch() {
     *)
       plain_name=$name; plain_tmp=$dl ;;
   esac
-  if ! tar -tzf "$plain_tmp" >/dev/null 2>&1; then
+  if ! validate_backup_tar "$plain_tmp"; then
     rm -f "$plain_tmp"; echo "BAD_TAR"; return 1
   fi
-  [ -L "$GW_DIR/$plain_name" ] && rm -f "$GW_DIR/$plain_name"
-  if ! mv "$plain_tmp" "$GW_DIR/$plain_name"; then rm -f "$plain_tmp"; echo "MOVE_FAIL"; return 1; fi
-  chmod 600 "$GW_DIR/$plain_name" 2>/dev/null
+  if ! place_fetched "$plain_tmp" "$plain_name"; then echo "MOVE_FAIL"; return 1; fi
   ops "云端备份下载 $name"
   echo "FETCH_OK $plain_name"
 }
@@ -223,12 +273,10 @@ cmd_decrypt_local() {
   if ! GW_CRYPTO_PASS="$GW_CRYPTO_PASS" timeout 120 "$MODDIR/bin/mail-tool" crypto dec "$GW_DIR/$name" "$plain_tmp" >/dev/null 2>&1; then
     rm -f "$plain_tmp"; echo "WRONG_PASS"; return 3
   fi
-  if ! tar -tzf "$plain_tmp" >/dev/null 2>&1; then
+  if ! validate_backup_tar "$plain_tmp"; then
     rm -f "$plain_tmp"; echo "BAD_TAR"; return 1
   fi
-  [ -L "$GW_DIR/$plain_name" ] && rm -f "$GW_DIR/$plain_name"
-  if ! mv "$plain_tmp" "$GW_DIR/$plain_name"; then rm -f "$plain_tmp"; echo "MOVE_FAIL"; return 1; fi
-  chmod 600 "$GW_DIR/$plain_name" 2>/dev/null
+  if ! place_fetched "$plain_tmp" "$plain_name"; then echo "MOVE_FAIL"; return 1; fi
   ops "本地备份解密 $name"
   echo "FETCH_OK $plain_name"
 }
@@ -241,6 +289,17 @@ cmd_photo_upload() { # <本地照片>：传到 WebDAV loc-photos/（定位照片
   _pu_remote="${DAV_URL}loc-photos/"
   dav -X MKCOL "$_pu_remote" >/dev/null 2>&1
   if dav -T "$f" "$_pu_remote$name" >/dev/null; then
+    # loc-photos 上限 50 张：按文件名内嵌 epoch 排序删最旧（只认严格命名，列表失败不删、不影响上传结果）
+    _pu_list="$DATA/state/.davphotos.$$"
+    if dav -X PROPFIND -H 'Depth: 1' "$_pu_remote" > "$_pu_list" 2>/dev/null; then
+      grep -oE '[A-Za-z0-9._-]+-[0-9]{10}-[A-Za-z0-9._-]+\.jpg' "$_pu_list" | sort -u | \
+        awk '{n=$0; if (match(n, /-[0-9]{10}-/)) print substr(n, RSTART+1, 10) " " n}' | sort -rn | \
+        tail -n +51 | cut -d' ' -f2- | while read -r _pu_old; do
+          case "$_pu_old" in *[!A-Za-z0-9._-]*|'') continue ;; esac
+          dav -X DELETE "$_pu_remote$_pu_old" >/dev/null 2>&1 && ops "云端定位照片超上限删除 $_pu_old"
+        done
+    fi
+    rm -f "$_pu_list"
     echo "PHOTO_OK $name"; return 0
   fi
   echo "PHOTO_FAIL"; return 1
