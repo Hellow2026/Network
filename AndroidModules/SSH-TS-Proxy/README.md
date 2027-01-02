@@ -1,8 +1,14 @@
 # SSH TS Proxy v1.1-c
 
 **Tailscale 尾网 + SSH 服务端合并模块**，一个 KernelSU 模块、一个 Web 面板
-同时管理两件事。现行版 SSH 后端为 C supervisor + 打补丁的 Dropbear
+同时管理两件事，替代早期分开装的两个模块：anasfanani 的
+[magisk-tailscaled](https://github.com/anasfanani/magisk-tailscaled)
+（Tailscale 尾网）与 VD171 的
+[VD-dropbear](https://github.com/VD171/VD-dropbear)（SSH 服务端）。
+现行版 SSH 后端为 C supervisor + 打补丁的 Dropbear
 （替代早期 Go 版 sshgw），tailscaled 可选 UPX 压缩以减小体积。
+只装早期那两个模块也能配合通用转发使用，映射本体不受影响，
+仅三处写死合集路径的尾网调用会降级（见通用转发说明「配合模块」）。
 
 > 署名：**Muse智造**
 
