@@ -1,1 +1,106 @@
-IyDpgJrnlKjovazlj5HvvIhVbml2ZXJzYWwgRm9yd2FyZO+8iXYxLjAgLyB2ZXJzaW9uQ29kZSA0MAoK5a6J5Y2TIHJvb3Qg5qih5Z2X77ya6YKu5Lu26L2s5Y+R44CB55+t5L+h6L2s5Y+R44CB5a6a5L2N6L2s5Y+R44CB5pig5bCE77yIVENQL1VEUO+8iei9rOWPkQrkuI4gUmVsb2Mg5a6a5L2N5pS55YaZ77yM5bim5Y2V5paH5Lu2IFdlYiDpnaLmnb/jgILnjrDooYzpnaLmnb/kuLogdHJ5Mjcg54mICu+8iOiAgSBDU1Mg5bGC6YCQ5om55riF55CG5ZCO55qE54mI5pys77yMSlMg5pyq5Yqo77yJ44CCCgo+IOe9suWQje+8mioqTXVzZeaZuumAoCoqCgojIyDlvJXnlKjkuIrmuLjvvIjmupDnoIHlh7rlpITvvIkKCuacrOaooeWdl+mbhuaIkOW8leeUqOS6huS7peS4i+S4iua4uOmhueebrueahOa6kOegge+8jOS4iua4uOa6kOeggeeJiOadg+W9kuWOn+S9nOiAheaJgOacie+8mgoKfCDkuIrmuLggfCDkvZzogIUgfCDlvJXnlKjkuobku4DkuYggfCDpk77mjqUgfAp8IC0tLSB8IC0tLSB8IC0tLSB8IC0tLSB8CnwgUmVsb2MyIHwgUmV1a2l4IHwg5a6a5L2N5pS55YaZ5byV5pOO77yI6ZuG5oiQ5Zyo5pys5qih5Z2X5YaF77yMYHNvdXJjZS9iaW4tc3JjL3JlbG9jMi9g77yMR28g5p6E5bu677yMQUdQTC0zLjDvvIkgfCBodHRwczovL2dpdGh1Yi5jb20vUmV1a2l4L1JlbG9jMiB8CnwgbWl0bWh1YiB8IFJldWtpeCB8IFJlbG9jMiDkvp3otZbnmoQgTUlUTSDmoYbmnrYgfCBodHRwczovL2dpdGh1Yi5jb20vUmV1a2l4L21pdG1odWIgfAoKIyMg55uu5b2V5YaF5a65Cgp8IOi3r+W+hCB8IOivtOaYjiB8CnwgLS0tIHwgLS0tIHwKfCBgc291cmNlL21vZHVsZS9gIHwg5qih5Z2X5rqQ56CB77ya5a6I5oqkL+aOp+WItuiEmuacrOOAgVdlYiDpnaLmnb/vvIh3ZWJyb290L2luZGV4Lmh0bWzvvInjgIFtb2R1bGUucHJvcCB8CnwgYHNvdXJjZS9iaW4tc3JjL2AgfCDkuozov5vliLbmupDnoIHvvJpuZXQtbXV4LmPjgIFyZXYtcHJveHkuY+OAgW1haWwtdG9vbC5j44CBTG9jVG9vbC9DYW1Ub29sLmphdmHjgIFyZWxvYzIv77yIR2/vvIkgfAoK5LqM6L+b5Yi277yIYmluL25ldC1tdXjjgIFyZXYtcHJveHnjgIFtYWlsLXRvb2zjgIFyZWxvYzIg5LiOIGRleO+8ieS4jeaUtuW9leS6juatpO+8mwpDIOe7hOS7tumdmeaAgee8luivkeWQjuWPryBVUFgg5Y6L57yp77yMcmVsb2MyIOS4uiBHbyDmnoTlu7rvvIhBR1BMLTMuMO+8jArop4EgYHNvdXJjZS9iaW4tc3JjL3JlbG9jMi9MSUNFTlNFYO+8ie+8jGRleCDnlLEgSmF2YSDmupDnoIHnvJbor5HjgIIKCiMjIOWKn+iDveimgeeCuQoKLSDpgq7ku7bvvJpTTVRQL0lNQVAg6L2s5Y+R5LiO5paw6YKu5Lu25o+Q6YaS77yIbWFpbC10b29sIEMg54mI77yJCi0g55+t5L+h77ya6L2s5Y+R44CB5pqX5Y+36Kem5Y+R5a6a5L2NL+WTjemTgy/mi43nhaflm57kvKDvvIhMb2NUb29sL0NhbVRvb2wgZGV477yJCi0g5pig5bCE77yabmV0LW11eCDljZXov5vnqIvlkIjlubbljp/lp4sgVENQK1VEUCDmmKDlsITnm5HlkKwKLSBSZWxvY++8muaLpuaIqiBBcHBsZSDnvZHnu5zlrprkvY3ln5/lkI3lubbmlLnlhpnlnZDmoIfvvIjku6PnkIblj6MgODQ2MyDnu5EKICAwLjAuMC4w77yM5bGA5Z+f572RK+Wwvue9keWPr+i+vu+8m+mAieeCuemhtSA4NDY0IOS7heWwvue9keebkeWQrO+8mwogIOaXoCB0b2tlbiDpibTmnYPvvIzli7/mmrTpnLLliLDkuI3lj6/kv6HnvZHnu5zvvInjgILmtYvpgJ/vvJrlt7Lnn6XmtYvpgJ/ln5/lkI0v6Lev5b6ECiAg77yI5aaCIGdlbmVyYXRlXzIwNOOAgWNhcHRpdmXvvInnu4/lvJXmk47ml7bmnKzlnLDnm7TmjqXlm57miJDlip8KICDvvIgyMDQgLyAyMDAgU3VjY2Vzc++8ie+8jENPTk5FQ1Qg5rWL6YCf5Z+f5ZCNIDgwIOerr+WPo+WGheWxguWQjOagtwogIOacrOWcsOWbniAyMDTvvIzlnYfkuI3lh7rlpJbnvZHvvIzmtYvnmoTmmK/miYvmnLrliLDlronljZPlvJXmk47ov5nkuIDmrrXvvJsKICA0NDMg5LiO6Z2e5rWL6YCf5Z+f5ZCN5LuNIDQwM+OAguWFpeWPo+S+p+WPr+eUqCBmYWxsYmFjayDnu4QKICDlsYDln5/nvZHkvJjlhYjjgIHlsL7nvZHlhZzlupXvvIh0ZXN0LXVybCDnlKggaHR0cO+8iQotIOmdouadv++8muaYoOWwhC/nn63kv6Ev6YKu5Lu2L+WumuS9jS/ljoblj7LlpJrpobXvvIznjrvnkoMvTUQv6Ieq5Yqo5Li76aKY5LiO5pel5aSc5qih5byPCi0g54q25oCB5pWw5o2u5ZyoIGAvZGF0YS9hZGIvdW5pdmVyc2FsX2ZvcndhcmQvYO+8jOWQq+i0puWPt+S4juWOhuWPsu+8jOWLv+WkluWPke+8mwogIOacrOS7k+W6k+S4jeWQq+S7u+S9lSBzdGF0ZeOAgei0puWPt+OAgeWvhumSpeaIluS4quS6uumFjee9rgoKIyMg5rOo5oSP5LqL6aG5CgotIOS4jumAj+aYjuS7o+eQhuWFseWtmOaXtu+8jOWwvue9keauteS4jiB0YWlsc2NhbGUuY29tIOmhu+ebtOi/nuOAggotIOimhueblui/kOihjOS4reeahOS6jOi/m+WItuS8muaKpSBUZXh0IGZpbGUgYnVzee+8muWFiOWBnOi/m+eoi+aIluWOn+WtkOabv+aNouOAggotIOWIt+WFpS/opobnm5bliY3lpIfku73ljp/mqKHlnZfkuI4gc3RhdGXvvIznoa7orqTlm57pgIDlip7ms5XjgIIKCiMjIOS9v+eUqOivtOaYjgoKMS4gKirlronoo4UqKu+8mktlcm5lbFNVIC8gTWFnaXNrIOexu+eOr+Wig+WIt+WFpeaooeWdlyB6aXDvvIzph43lkK/lkI7lnKjmqKHlnZfliJfooagKICAg5omT5byA44CM6YCa55So6L2s5Y+R44CN6Z2i5p2/44CC5Yi35YWl5YmN5aSH5Lu95Y6f5qih5Z2X5LiOCiAgIGAvZGF0YS9hZGIvdW5pdmVyc2FsX2ZvcndhcmQvYCDmlbDmja7nm67lvZXjgIIKMi4gKirmmKDlsITovazlj5EqKu+8mumdouadv+OAjOaYoOWwhOOAjemhteaWsOWinuaYoOWwhO+8jOWhq+ebkeWQrOerr+WPo+S4juebruagh+WcsOWdgOerr+WPo++8jAogICDkv53lrZjlkI7oh6rliqjnm5HlkKzvvJvkuLvpobXlj6rmmL7npLrlnKjnur/mmKDlsITjgILluLjnlKjmmKDlsITnpLrkvovvvJpTdXJnZeOAgUxvb27jgIEKICAgUXVhbnR1bXVsdCBYIOetieW3peWFt+eahCBNQ1AvQVBJIOerr+WPo+i9rOWPkeWIsOWwvue9keOAggozLiAqKumCruS7tui9rOWPkSoq77ya6Z2i5p2/44CM6YKu5Lu244CN6aG15aGr6Ieq5bex55qEIFNNVFAvSU1BUCDotKblj7fvvIjnlKjmjojmnYPnoIHvvIwKICAg5LiN6KaB55So55m75b2V5a+G56CB77yJ77yM5byA5ZCv5ZCO5paw6YKu5Lu26L2s5Y+R5Yiw55uu5qCH6YKu566x5bm25o+Q6YaS44CCCjQuICoq55+t5L+h6L2s5Y+RKirvvJrpnaLmnb/jgIznn63kv6HjgI3pobXlvIDlkK/ovazlj5Hlubbloavnm67moIfvvJvmmpflj7fnn63kv6Hlj6/op6blj5EKICAg5a6a5L2NL+WTjemTgy/mi43nhaflm57kvKDvvIzmmpflj7flnKjpnaLmnb/ph4zoh6rlrprkuYnvvIzkuI3opoHnlKjpu5jorqTmmpflj7fjgIIKNS4gKirlrprkvY3ovazlj5EqKu+8mumdouadv+OAjOWumuS9jeOAjemhteW8gOWQr+WQjuaMiemXtOmalOWbnuS8oOWdkOagh+OAgeeUtemHj+S4juWcsOWbvumTvuaOpe+8mwogICDkvY7nlLXph4/oh6rliqjlm57kvKDlj6/lnKjpnaLmnb/lvIDlhbPjgIIKNi4gKipSZWxvYyDlrprkvY3mlLnlhpkqKu+8muW8leaTjumaj+aooeWdl+WQr+WKqO+8jOS7o+eQhuWPoyA4NDYzCiAgIO+8iOWxgOWfn+e9kSvlsL7nvZHvvInjgIHpgInngrnpobUgODQ2NO+8iOWPquWQrOWwvue9ke+8ieOAgua1j+iniOWZqOaJk+W8gOmAieeCuemhtemAieWdkOagh+S/neWtmO+8m2lQaG9uZSDnq6/oo4XmnKzku5PlupMKICAgYFJlbG9jL2Ag5LiL5a+55bqU5bel5YW355qE5a6a5L2N5pS55YaZ5o+S5Lu25bm25oqK562W55Wl5oyH5ZCR5byV5pOO6IqC54K577yMCiAgIOaUueWGmeaIkOWKn+WQjuWGjeW8gOWQr+mYsuWbnuW8ueaPkuS7tu+8m+mHjeaWsOWumuS9jeaXtuWFiOWFs+mYsuWbnuW8ueOAggo3LiAqKuWkh+S7vSoq77ya6Z2i5p2/44CM5aSH5Lu944CN5Y+q5L+d55WZ5pyA6L+R5LiA5Lu977yb5o2i5py6L+mHjeWIt+WJjeWFiOWvvOWHuuWkh+S7ve+8jAogICDmlbDmja7nm67lvZXlkKvotKblj7fkuI7ljoblj7LorrDlvZXvvIzkuI3opoHlpJblj5HjgIIKOC4gKirmjpLpmpwqKu+8muimhueblui/kOihjOS4reeahOS6jOi/m+WItuS8muaKpSBUZXh0IGZpbGUgYnVzee+8jOWFiOWBnOi/m+eoi+aIlgogICDljp/lrZDmm7/mjaLvvJvkuI7pgI/mmI7ku6PnkIblhbHlrZjml7blsL7nvZHmrrXkuI4gdGFpbHNjYWxlLmNvbSDpobvnm7Tov57vvJsKICAg5pS55pig5bCEL+W8gOWFs+WQjuS4u+mhteeKtuaAgeS4jeabtOaWsOaXtu+8jOmAgOWHuumdouadv+mHjei/m+WGjeeci+OAggoKIVvpgJrnlKjovazlj5Hlip/og73ljLpdKGltYWdlcy96b25lcy5wbmcpCgojIyMgUmVsb2Mg5L2/55So5pa55rOV77yI6K+m57uG77yJCgoxLiAqKuW8leaTjioq77yaUmVsb2MyIOW8leaTjumbhuaIkOWcqOacrOaooeWdl+WGhemaj+aooeWdl+WQr+WKqO+8jOS7o+eQhuWPoyA4NDYzCiAgIO+8iOWxgOWfn+e9kSvlsL7nvZHlj6/ovr7vvInjgIHpgInngrnpobUgODQ2NO+8iOWPquWQrOWwvue9ke+8ieOAguaXoCB0b2tlbiDpibTmnYPvvIwKICAg5LiN6KaB5oqKIDg0NjMvODQ2NCDmmrTpnLLliLDkuI3lj6/kv6HnvZHnu5wv5YWs572R44CCCjIuICoq6YCJ54K5KirvvJrmtY/op4jlmajmiZPlvIDpgInngrnpobUgYGh0dHA6Ly885a6J5Y2T5bC+572R5Zyw5Z2APjo4NDY0YO+8jAogICDlnKjlnLDlm77kuIrpgInlnZDmoIfkv53lrZjvvIzmlLbol4/kuIrpmZAgNTAg5Liq77yb5L+d5a2Y5ZCO5byV5pOO5Y2z5oyJ5paw5Z2Q5qCH5pS55YaZ44CCCjMuICoqaVBob25lIOerryoq77ya6KOF5pys5LuT5bqTIGBSZWxvYy9gIOS4i+WvueW6lOW3peWFt++8iExvb24vU3VyZ2Uv5bCP54Gr566tLwogICBTdGFzaC/lnIhY77yJ55qE5a6a5L2N5pS55YaZ5o+S5Lu277yM562W55Wl5oyH5ZCR6IO96L+e5Yiw5byV5pOOIDg0NjMg55qE6IqC54K5L+e7hAogICDvvIjlnKjlrrblsYDln5/nvZHnm7Tov57jgIHlnKjlpJbnu48gVGFpbHNjYWxlIOWwvue9ke+8jOWPr+eUqCBmYWxsYmFjayDnu4QKICAg5bGA5Z+f572R5LyY5YWI44CB5bC+572R5YWc5bqV77yJ44CC5o+S5Lu26aG65bqP77ya6Ziy5Zue5by55Zyo5YmN44CB5a6a5L2N5pS55YaZ5Zyo5ZCO77ybCiAgIOacrOWcsOinhOWImeS4jeimgeWOi+S9j+S6lOWumuS9jeWfn+WQjeOAggo0LiAqKueUn+aViOS4jumYsuWbnuW8uSoq77ya5YiG5LqrL+WIt+aWsOWumuS9je+8jOS9jee9ruWPmOaIkOmAieeCueWdkOagh+WNs+aUueWGmeaIkOWKn++8mwogICDmiJDlip/lkI7lho3lvIDlkK/pmLLlm57lvLnmj5Lku7bvvIjkuKQgZ3MtbG9jIOWfn+WQjSBSRUpFQ1TvvInpmLLot7Plm57nnJ/lrp7kvY3nva7jgIIKNS4gKirph43mlrDlrprkvY0qKu+8muWFiOWFs+mYsuWbnuW8ue+8jOWGjeWbnumAieeCuemhteaNouWdkOagh+S/neWtmO+8jOWIhuS6q+WumuS9jeehruiupAogICDnlJ/mlYjlkI7ph43mlrDlvIDlkK/pmLLlm57lvLnjgILpobrluo/lj43kuobkvJrmlLnkuI3liqjjgIIKNi4gKirmtYvpgJ8qKu+8muetlueVpee7hOa1i+mAn+i1sOW8leaTjuaXtu+8jOW3suefpea1i+mAn+Wfn+WQjS/ot6/lvoTvvIjlpoIKICAgZ2VuZXJhdGVfMjA077yJ55Sx5byV5pOO5pys5Zyw55u05o6l5Zue5oiQ5Yqf44CB5LiN5Ye65aSW572R77yM5rWL55qE5piv5omL5py65YiwCiAgIOWuieWNk+W8leaTjui/meS4gOaute+8m+a1i+mAn+Wksei0peWFiOafpeW8leaTjuWcqOS4jeWcqOWQrCA4NDYz44CCCjcuICoq5rOo5oSPKirvvJrlj6rmlLkgV2ktRmkv5Z+656uZ572R57uc5a6a5L2N77yM5LiN5pS5IEdQU++8m+mYsuWbnuW8ueaMoeS4jeS9jwogICBHUFMg6J6N5ZCI5ouJ5Zue77yM5oi35aSW5by6IEdQUyDml7bku43lj6/og73ot7Plm57jgILmlLnmj5Lku7Yv562W55Wl57uE5ZCO5aSN5p+lCiAgIOS6lOWfn+WQjeWunumZheWRveS4reinhOWIme+8jOacrOWcsOinhOWImeWOi+S9j+aPkuS7tuS8muiuqeaUueWGmemdmem7mOWkseaViOOAggogICDmj5Lku7bnm7Tpk77op4Hku5PlupMgYFJlbG9jL1JFQURNRS5tZGDjgIIKCiMjIOmdouadv+aIquWbvu+8iOekuuS+i+aVsOaNru+8iQoKfCDkuLvpobUgfCDmmKDlsIQgfCDnn63kv6EgfCDpgq7ku7YgfCDlrprkvY0gfAp8IC0tLSB8IC0tLSB8IC0tLSB8IC0tLSB8IC0tLSB8CnwgIVvkuLvpobVdKGltYWdlcy9wYW5lbC1ob21lLmpwZykgfCAhW+aYoOWwhF0oaW1hZ2VzL3BhbmVsLWZ3LmpwZykgfCAhW+efreS/oV0oaW1hZ2VzL3BhbmVsLXNtcy5qcGcpIHwgIVvpgq7ku7ZdKGltYWdlcy9wYW5lbC1tYWlsLmpwZykgfCAhW+WumuS9jV0oaW1hZ2VzL3BhbmVsLWxvYy5qcGcpIHwK
+# 通用转发（Universal Forward）v1.0 / versionCode 40
+
+安卓 root 模块：邮件转发、短信转发、定位转发、映射（TCP/UDP）转发
+与 Reloc 定位改写，带单文件 Web 面板。现行面板为 try27 版
+（老 CSS 层逐批清理后的版本，JS 未动）。
+
+> 署名：**Muse智造**
+
+## 引用上游（源码出处）
+
+本模块集成引用了以下上游项目的源码，上游源码版权归原作者所有：
+
+| 上游 | 作者 | 引用了什么 | 链接 |
+| --- | --- | --- | --- |
+| Reloc2 | Reukix | 定位改写引擎（集成在本模块内，`source/bin-src/reloc2/`，Go 构建，AGPL-3.0） | https://github.com/Reukix/Reloc2 |
+| mitmhub | Reukix | Reloc2 依赖的 MITM 框架 | https://github.com/Reukix/mitmhub |
+
+## 目录内容
+
+| 路径 | 说明 |
+| --- | --- |
+| `source/module/` | 模块源码：守护/控制脚本、Web 面板（webroot/index.html）、module.prop |
+| `source/bin-src/` | 二进制源码：net-mux.c、rev-proxy.c、mail-tool.c、LocTool/CamTool.java、reloc2/（Go） |
+
+二进制（bin/net-mux、rev-proxy、mail-tool、reloc2 与 dex）不收录于此；
+C 组件静态编译后可 UPX 压缩，reloc2 为 Go 构建（AGPL-3.0，
+见 `source/bin-src/reloc2/LICENSE`），dex 由 Java 源码编译。
+
+## 功能要点
+
+- 邮件：SMTP/IMAP 转发与新邮件提醒（mail-tool C 版）
+- 短信：转发、暗号触发定位/响铃/拍照回传（LocTool/CamTool dex）
+- 映射：net-mux 单进程合并原始 TCP+UDP 映射监听
+- Reloc：拦截 Apple 网络定位域名并改写坐标（代理口 8463 绑
+  0.0.0.0，局域网+尾网可达；选点页 8464 仅尾网监听；
+  无 token 鉴权，勿暴露到不可信网络）。测速：已知测速域名/路径
+  （如 generate_204、captive）经引擎时本地直接回成功
+  （204 / 200 Success），CONNECT 测速域名 80 端口内层同样
+  本地回 204，均不出外网，测的是手机到安卓引擎这一段；
+  443 与非测速域名仍 403。入口侧可用 fallback 组
+  局域网优先、尾网兜底（test-url 用 http）
+- 面板：映射/短信/邮件/定位/历史多页，玻璃/MD/自动主题与日夜模式
+- 状态数据在 `/data/adb/universal_forward/`，含账号与历史，勿外发；
+  本仓库不含任何 state、账号、密钥或个人配置
+
+## 注意事项
+
+- 与透明代理共存时，尾网段与 tailscale.com 须直连。
+- 覆盖运行中的二进制会报 Text file busy：先停进程或原子替换。
+- 刷入/覆盖前备份原模块与 state，确认回退办法。
+
+## 使用说明
+
+1. **安装**：KernelSU / Magisk 类环境刷入模块 zip，重启后在模块列表
+   打开「通用转发」面板。刷入前备份原模块与
+   `/data/adb/universal_forward/` 数据目录。
+2. **映射转发**：面板「映射」页新增映射，填监听端口与目标地址端口，
+   保存后自动监听；主页只显示在线映射。常用映射示例：Surge、Loon、
+   Quantumult X 等工具的 MCP/API 端口转发到尾网。
+3. **邮件转发**：面板「邮件」页填自己的 SMTP/IMAP 账号（用授权码，
+   不要用登录密码），开启后新邮件转发到目标邮箱并提醒。
+4. **短信转发**：面板「短信」页开启转发并填目标；暗号短信可触发
+   定位/响铃/拍照回传，暗号在面板里自定义，不要用默认暗号。
+5. **定位转发**：面板「定位」页开启后按间隔回传坐标、电量与地图链接；
+   低电量自动回传可在面板开关。
+6. **Reloc 定位改写**：引擎随模块启动，代理口 8463
+   （局域网+尾网）、选点页 8464（只听尾网）。浏览器打开选点页选坐标保存；iPhone 端装本仓库
+   `Reloc/` 下对应工具的定位改写插件并把策略指向引擎节点，
+   改写成功后再开启防回弹插件；重新定位时先关防回弹。
+7. **备份**：面板「备份」只保留最近一份；换机/重刷前先导出备份，
+   数据目录含账号与历史记录，不要外发。
+8. **排障**：覆盖运行中的二进制会报 Text file busy，先停进程或
+   原子替换；与透明代理共存时尾网段与 tailscale.com 须直连；
+   改映射/开关后主页状态不更新时，退出面板重进再看。
+
+![通用转发功能区](images/zones.png)
+
+### Reloc 使用方法（详细）
+
+1. **引擎**：Reloc2 引擎集成在本模块内随模块启动，代理口 8463
+   （局域网+尾网可达）、选点页 8464（只听尾网）。无 token 鉴权，
+   不要把 8463/8464 暴露到不可信网络/公网。
+2. **选点**：浏览器打开选点页 `http://<安卓尾网地址>:8464`，
+   在地图上选坐标保存，收藏上限 50 个；保存后引擎即按新坐标改写。
+3. **iPhone 端**：装本仓库 `Reloc/` 下对应工具（Loon/Surge/小火箭/
+   Stash/圈X）的定位改写插件，策略指向能连到引擎 8463 的节点/组
+   （在家局域网直连、在外经 Tailscale 尾网，可用 fallback 组
+   局域网优先、尾网兜底）。插件顺序：防回弹在前、定位改写在后；
+   本地规则不要压住五定位域名。
+4. **生效与防回弹**：分享/刷新定位，位置变成选点坐标即改写成功；
+   成功后再开启防回弹插件（两 gs-loc 域名 REJECT）防跳回真实位置。
+5. **重新定位**：先关防回弹，再回选点页换坐标保存，分享定位确认
+   生效后重新开启防回弹。顺序反了会改不动。
+6. **测速**：策略组测速走引擎时，已知测速域名/路径（如
+   generate_204）由引擎本地直接回成功、不出外网，测的是手机到
+   安卓引擎这一段；测速失败先查引擎在不在听 8463。
+7. **注意**：只改 Wi-Fi/基站网络定位，不改 GPS；防回弹挡不住
+   GPS 融合拉回，户外强 GPS 时仍可能跳回。改插件/策略组后复查
+   五域名实际命中规则，本地规则压住插件会让改写静默失效。
+   插件直链见仓库 `Reloc/README.md`。
+
+## 面板截图（示例数据）
+
+| 主页 | 映射 | 短信 | 邮件 | 定位 |
+| --- | --- | --- | --- | --- |
+| ![主页](images/panel-home.jpg) | ![映射](images/panel-fw.jpg) | ![短信](images/panel-sms.jpg) | ![邮件](images/panel-mail.jpg) | ![定位](images/panel-loc.jpg) |
