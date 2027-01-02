@@ -1,0 +1,7 @@
+#!name=Reloc防回弹
+#!desc=定位改写成功后开启；重新定位先关，成功后再开
+#!icon=https://raw.githubusercontent.com/Reukix/Reloc/main/docs/icon.png
+
+[Rule]
+DOMAIN,gs-loc.apple.com,REJECT
+DOMAIN,gs-loc-cn.apple.com,REJECT
