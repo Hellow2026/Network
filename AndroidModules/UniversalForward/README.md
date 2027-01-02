@@ -6,6 +6,15 @@
 
 > 署名：**Muse智造**
 
+## 引用上游（源码出处）
+
+本模块集成引用了以下上游项目的源码，上游源码版权归原作者所有：
+
+| 上游 | 作者 | 引用了什么 | 链接 |
+| --- | --- | --- | --- |
+| Reloc2 | Reukix | 定位改写引擎（集成在本模块内，`source/bin-src/reloc2/`，Go 构建，AGPL-3.0） | https://github.com/Reukix/Reloc2 |
+| mitmhub | Reukix | Reloc2 依赖的 MITM 框架 | https://github.com/Reukix/mitmhub |
+
 ## 目录内容
 
 | 路径 | 说明 |

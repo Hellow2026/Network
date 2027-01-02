@@ -6,6 +6,14 @@
 
 > 署名：**Muse智造**
 
+## 引用上游（源码出处）
+
+本模块引用了以下上游项目，上游源码版权归原作者所有：
+
+| 上游 | 作者 | 引用了什么 | 链接 |
+| --- | --- | --- | --- |
+| workbuddy2api-panel | misakano7545 | 网关程序本体（官方 linux-arm64 二进制套进模块 `bin/wb2api`，二进制不收录于此） | https://github.com/misakano7545/workbuddy2api-panel |
+
 ## 目录内容
 
 - `source/module/`：守护/控制脚本（ctl.sh、service.sh、fwd.sh、
