@@ -1,6 +1,7 @@
 #!/system/bin/sh
 # Reloc2 控制：开关状态文件 $DATA/state/reloc2.enabled（1=开），默认关、不开不常驻。
-# 只听尾网地址：代理端口给 Loon、选点页端口可指定（默认 8463/8464），不暴露局域网/公网。
+# 代理端口绑 0.0.0.0（局域网+尾网都可达，供在家局域网优先测速/定位、外面切尾网）；
+# 选点页端口只听尾网地址。代理仍只放行五定位域名+测速本地响应，不做通用代理。
 # service.sh 守护巡检调用 apply：开才拉起（尾网 IP 未就绪则下轮重试）、关就停、IP 变了换绑。
 case "$0" in */*) MODDIR=${0%/*};; *) MODDIR=/data/adb/modules/universal_forward;; esac
 MODDIR=$(cd "$MODDIR" 2>/dev/null && pwd) || MODDIR=/data/adb/modules/universal_forward
@@ -97,16 +98,16 @@ reloc2_start() {
   # 后重启即不带调优启动。env 前缀不影响 reloc2_pid/pkill 的 cmdline 匹配
   if [ -f "$DATA/state/reloc2.nomemlimit" ]; then _memenv=""; else _memenv="GOMEMLIMIT=24MiB GOGC=50"; fi
   if command -v setsid >/dev/null 2>&1; then
-    setsid env $_memenv "$BIN" -addr "$_ip:$PROXY_PORT" -ui "$_ip:$UI_PORT" -state "$STATEFILE" >>"$LOG" 2>&1 < /dev/null &
+    setsid env $_memenv "$BIN" -addr "0.0.0.0:$PROXY_PORT" -ui "$_ip:$UI_PORT" -state "$STATEFILE" >>"$LOG" 2>&1 < /dev/null &
   else
-    env $_memenv "$BIN" -addr "$_ip:$PROXY_PORT" -ui "$_ip:$UI_PORT" -state "$STATEFILE" >>"$LOG" 2>&1 < /dev/null &
+    env $_memenv "$BIN" -addr "0.0.0.0:$PROXY_PORT" -ui "$_ip:$UI_PORT" -state "$STATEFILE" >>"$LOG" 2>&1 < /dev/null &
   fi
   _p=$!
-  echo "$_p" > "$PIDF"; echo "$_ip:$PROXY_PORT:$UI_PORT" > "$IPF"
+  echo "$_p" > "$PIDF"; echo "0.0.0.0:$PROXY_PORT:$_ip:$UI_PORT" > "$IPF"
   migrate_cgroup "$_p"
   sleep 1
   if kill -0 "$_p" 2>/dev/null; then
-    echo "$(date '+%F %T') reloc2 已启动 pid=$_p 监听 $_ip:$PROXY_PORT/$UI_PORT" >>"$LOG"
+    echo "$(date '+%F %T') reloc2 已启动 pid=$_p 监听 0.0.0.0:$PROXY_PORT + $_ip:$UI_PORT" >>"$LOG"
     return 0
   fi
   echo "$(date '+%F %T') reloc2 启动后退出，看上方日志" >>"$LOG"
@@ -118,8 +119,8 @@ reloc2_apply() { # 按开关状态对齐进程；守护巡检与面板开关都�
     _p=$(reloc2_pid)
     if [ -n "$_p" ]; then
       _ip=$(tail_ip); _cur=$(cat "$IPF" 2>/dev/null)
-      if [ -n "$_ip" ] && [ "$_ip:$PROXY_PORT:$UI_PORT" != "$_cur" ]; then
-        echo "$(date '+%F %T') reloc2 监听变化 $_cur -> $_ip:$PROXY_PORT:$UI_PORT，换绑" >>"$LOG"
+      if [ -n "$_ip" ] && [ "0.0.0.0:$PROXY_PORT:$_ip:$UI_PORT" != "$_cur" ]; then
+        echo "$(date '+%F %T') reloc2 监听变化 $_cur -> 0.0.0.0:$PROXY_PORT+$_ip:$UI_PORT，换绑" >>"$LOG"
         reloc2_stop; reloc2_start
       else
         migrate_cgroup "$_p"

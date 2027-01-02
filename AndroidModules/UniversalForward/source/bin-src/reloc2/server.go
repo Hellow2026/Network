@@ -155,6 +155,56 @@ func plainPortAllowed(authority string) bool {
 	return port == "" || port == "80"
 }
 
+// 测速本地响应：Surge/Loon 策略组测速（默认 test-url 为
+// http://www.gstatic.com/generate_204）经本引擎时，引擎直接回成功、
+// 不出外网，测的是手机经尾网到安卓引擎这一段延迟。只认已知测速
+// 域名+路径的 GET/HEAD 明文请求，其余非定位域名仍 403，不做通用代理。
+var speedTestHosts = map[string]bool{
+	"www.gstatic.com":                        true,
+	"connectivitycheck.gstatic.com":          true,
+	"connectivitycheck.android.com":          true,
+	"clients3.google.com":                    true,
+	"cp.cloudflare.com":                      true,
+	"captive.apple.com":                      true,
+	"www.apple.com":                          true,
+	"www.msftconnecttest.com":                true,
+	"www.msftncsi.com":                       true,
+	"detectportal.firefox.com":               true,
+	"connectivitycheck.platform.hicloud.com": true,
+}
+
+func isSpeedTestRequest(method, host, path string) bool {
+	if method != http.MethodGet && method != http.MethodHead {
+		return false
+	}
+	if !speedTestHosts[normalizeHost(host)] {
+		return false
+	}
+	switch path {
+	case "/generate_204", "/gen_204", "/generate204",
+		"/hotspot-detect.html", "/library/test/success.html",
+		"/connecttest.txt", "/ncsi.txt", "/success.txt", "/canonical.html":
+		return true
+	}
+	// Surge 节点手动测速默认 proxy-test-url 为 http://cp.cloudflare.com/，
+	// 内层请求是 GET /，故该域名根路径也算测速路径。
+	return normalizeHost(host) == "cp.cloudflare.com" && path == "/"
+}
+
+// writeSpeedTestResponse 本地回测速成功：captive/success 页回 200
+// Success，其余测速路径回 204。不出外网。
+func writeSpeedTestResponse(conn net.Conn, method, path string) {
+	if path == "/hotspot-detect.html" || path == "/library/test/success.html" {
+		body := "<HTML><HEAD><TITLE>Success</TITLE></HEAD><BODY>Success</BODY></HTML>\n"
+		if method == http.MethodHead {
+			body = ""
+		}
+		_, _ = fmt.Fprintf(conn, "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: %d\r\nConnection: close\r\n\r\n%s", len(body), body)
+		return
+	}
+	_, _ = io.WriteString(conn, "HTTP/1.1 204 No Content\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+}
+
 func (s *server) isPageHost(host string) bool {
 	h := normalizeHost(host)
 	switch h {
@@ -282,6 +332,33 @@ func (s *server) handleProxyConn(conn net.Conn) {
 			s.serveMITM(raw, normHost, chain)
 			return
 		}
+		// 测速本地响应（CONNECT 形态）：Surge 节点手动测速走
+		// CONNECT cp.cloudflare.com:80 再发内层 GET。已知测速域名:80
+		// 接受隧道、读内层请求后本地回成功，不出外网；443、非测速
+		// 域名、内层非测速路径/方法/Host 不符仍 403（与明文路同口径）。
+		if port == "80" && speedTestHosts[normHost] {
+			if _, err := io.WriteString(conn, "HTTP/1.1 200 Connection Established\r\n\r\n"); err != nil {
+				return
+			}
+			inner, err := http.ReadRequest(br)
+			if err != nil {
+				return
+			}
+			_ = inner.Body.Close()
+			innerHost := hostOnly(inner.Host)
+			if inner.URL.Host != "" {
+				innerHost = hostOnly(inner.URL.Host)
+			}
+			if (innerHost != "" && normalizeHost(innerHost) != normHost) ||
+				!isSpeedTestRequest(inner.Method, normHost, inner.URL.Path) {
+				s.log.Printf("CONNECT %s 内层 %s %s: 非测速请求拒绝", req.RequestURI, inner.Method, inner.URL.Path)
+				writeHTTPError(conn, http.StatusForbidden, "Forbidden")
+				return
+			}
+			s.log.Printf("CONNECT %s 内层 %s %s: 测速本地响应（不出外网）", req.RequestURI, inner.Method, inner.URL.Path)
+			writeSpeedTestResponse(conn, inner.Method, inner.URL.Path)
+			return
+		}
 		// 白名单：非定位域名不做通用代理
 		s.log.Printf("CONNECT %s: 非白名单域名拒绝", req.RequestURI)
 		writeHTTPError(conn, http.StatusForbidden, "Forbidden")
@@ -335,6 +412,12 @@ func (s *server) handlePlainHTTP(conn net.Conn, br *bufio.Reader, req *http.Requ
 		resp := s.settingsResponse(req)
 		resp.Close = true
 		_ = resp.Write(conn)
+		return
+	}
+	if plainPortAllowed(authority) && isSpeedTestRequest(req.Method, host, req.URL.Path) {
+		_ = req.Body.Close()
+		s.log.Printf("HTTP %s %s%s: 测速本地响应（不出外网）", req.Method, authority, req.URL.Path)
+		writeSpeedTestResponse(conn, req.Method, req.URL.Path)
 		return
 	}
 	if !s.isInterceptHost(host) || !plainPortAllowed(authority) {
