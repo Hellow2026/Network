@@ -7854,6 +7854,17 @@ html[data-night="1"] #page_fw .pipe-tls-note{color:#9fd0ff;background:linear-gra
 html[data-theme="dark"] #form_wrap .modal,html[data-night="1"] #form_wrap .modal{background:linear-gradient(160deg,color-mix(in srgb,var(--modal-accent,#007aff) 34%,rgba(22,24,32,.72)),color-mix(in srgb,var(--modal-accent,#007aff) 16%,rgba(22,24,32,.55)))!important;border-color:color-mix(in srgb,var(--modal-accent,#007aff) 55%,rgba(255,255,255,.2))!important}
 #form_wrap .modal .btn.primary,#form_wrap .modal input:checked+i{background:var(--modal-accent,#007aff)!important}
 </style>
+<style>/* 首屏骨架定高:状态回填不撑卡,整页不上弹 */
+#page_home .zone-meta .zr{height:19px!important;min-height:19px!important;max-height:19px!important;overflow:hidden!important;flex:none!important}
+#page_home .zone-meta .zv{white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
+#page_home [data-zone="fw"] .zone-meta,#page_home [data-zone="loc"] .zone-meta{min-height:76px!important}
+#page_home [data-zone="sms"] .zone-meta,#page_home [data-zone="mail"] .zone-meta{min-height:57px!important}
+#page_home #st_sub{height:18px!important;min-height:18px!important}
+#page_home #cur_visit{min-height:19px!important;height:19px!important;overflow:hidden!important}
+#page_home .status-main{height:42px!important;min-height:42px!important;max-height:42px!important;align-content:flex-start!important}
+#page_home #probe_activity{flex:none!important;order:4!important}
+#page_home #st_sub{flex:1 1 0!important;min-width:0!important;order:3!important}
+</style>
 </head>
 <body>
 <div class="wrap">
@@ -7861,7 +7872,7 @@ html[data-theme="dark"] #form_wrap .modal,html[data-night="1"] #form_wrap .modal
 <div class="card status-card" id="status_card" onclick="tapStatus()">
   <div class="status-top"><div class="pulse" id="pulse"></div>
     <div class="status-main"><div class="status-title" id="st_title">读取中…</div>
-    <div class="status-sub" id="st_sub">界面已打开，状态随后刷新</div></div><div class="ping-big bad" id="st_stable">--</div><div class="btnrow status-actions"><button type="button" class="btn plain status-circle-btn clear-stats-btn" onclick="event.stopPropagation();clearHistoryStats()" title="Clear" aria-label="Clear"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9 7V5h6v2"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v5M14 11v5"/></svg><svg class="md-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg><span>Clear</span></button><button type="button" class="btn plain status-circle-btn restart-circle-btn" onclick="event.stopPropagation();restartAll()" title="Restart" aria-label="Restart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v8"/><path d="M6.3 6.3a8 8 0 1 0 11.4 0"/></svg><svg class="md-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3h-2v10h2V3zm4.83 2.17l-1.42 1.42C17.99 7.86 19 9.81 19 12c0 3.87-3.13 7-7 7s-7-3.13-7-7c0-2.19 1.01-4.14 2.58-5.42L6.17 5.17C4.23 6.82 3 9.26 3 12c0 4.97 4.03 9 9 9s9-4.03 9-9c0-2.74-1.23-5.18-3.17-6.83z"/></svg><span>Restart</span></button></div></div>
+    <div class="status-sub" id="st_sub">界面已打开，状态随后刷新</div><span id="probe_activity">等待探活</span></div><div class="ping-big bad" id="st_stable">--</div><div class="btnrow status-actions"><button type="button" class="btn plain status-circle-btn clear-stats-btn" onclick="event.stopPropagation();clearHistoryStats()" title="Clear" aria-label="Clear"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9 7V5h6v2"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v5M14 11v5"/></svg><svg class="md-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg><span>Clear</span></button><button type="button" class="btn plain status-circle-btn restart-circle-btn" onclick="event.stopPropagation();restartAll()" title="Restart" aria-label="Restart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v8"/><path d="M6.3 6.3a8 8 0 1 0 11.4 0"/></svg><svg class="md-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3h-2v10h2V3zm4.83 2.17l-1.42 1.42C17.99 7.86 19 9.81 19 12c0 3.87-3.13 7-7 7s-7-3.13-7-7c0-2.19 1.01-4.14 2.58-5.42L6.17 5.17C4.23 6.82 3 9.26 3 12c0 4.97 4.03 9 9 9s9-4.03 9-9c0-2.74-1.23-5.18-3.17-6.83z"/></svg><span>Restart</span></button></div></div>
   <div class="statgrid">
     <div class="stat"><b id="st_run">-</b><span id="st_run_label">当前已连通</span></div>
     <div class="stat"><b id="st_sms">-</b><span id="st_sms_label">已转发短信</span></div>
@@ -7874,13 +7885,13 @@ html[data-theme="dark"] #form_wrap .modal,html[data-night="1"] #form_wrap .modal
   <div class="cur-visit" id="cur_visit"><span class="sg-label row-label"><span>SSH</span></span><span class="listen-idle"></span><span class="tl tl-yellow" title="未接入" aria-label="未接入"></span><span class="tl-timer"></span></div>
 </div>
 <div class="card zone" data-zone="fw" onclick="go('fw')"><div class="zone-head"><span class="zicon zi-blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h13M13 3l4 4-4 4M20 17H7M11 13l-4 4 4 4"/></svg></span><span class="zone-name">映射转发</span><span class="zone-right" onclick="event.stopPropagation()"><span class="switch"><input type="checkbox" id="master_fw" onchange="masterToggle('fw',this.checked)"><i></i></span><span class="badge" id="z_fw_badge">读取中</span></span><span class="zone-chev"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></span></div>
-  <div class="zone-meta" id="z_fw_meta">映射通断读取中…</div></div>
+  <div class="zone-meta" id="z_fw_meta"><div class="zr"><span class="zl">映射监听</span><span class="zc">：</span><span class="zv">读取中…</span></div><div class="zr"><span class="zl">MCP</span><span class="zc">：</span><span class="zv">…</span></div><div class="zr"><span class="zl">设备列表</span><span class="zc">：</span><span class="zv">…</span></div><div class="zr"><span class="zl">连接状态</span><span class="zc">：</span><span class="zv">…</span></div></div></div>
 <div class="card zone zone-sms" data-zone="sms" onclick="go('sms')"><div class="zone-head"><span class="zicon zi-green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-8 8H4l2-3a8 8 0 1 1 15-5z"/></svg></span><span class="zone-name">短信转发</span><span class="zone-right" onclick="event.stopPropagation()"><span class="switch"><input type="checkbox" id="master_sms" onchange="masterToggle('sms',this.checked)"><i></i></span><span class="badge" id="z_sms_badge">读取中</span></span><span class="zone-chev"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></span></div>
-  <div class="zone-meta" id="z_sms_meta">读取中…</div></div>
+  <div class="zone-meta" id="z_sms_meta"><div class="zr"><span class="zl">当前启用</span><span class="zc">：</span><span class="zv">读取中…</span></div><div class="zr"><span class="zl">发送方式</span><span class="zc">：</span><span class="zv">…</span></div><div class="zr"><span class="zl">生效范围</span><span class="zc">：</span><span class="zv">…</span></div></div></div>
 <div class="card zone zone-mail" data-zone="mail" onclick="go('mail')"><div class="zone-head"><span class="zicon zi-orange"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 8l9 6 9-6"/></svg></span><span class="zone-name">邮件转发</span><span class="zone-right" onclick="event.stopPropagation()"><span class="switch"><input type="checkbox" id="master_mail" onchange="masterToggle('mail',this.checked)"><i></i></span><span class="badge" id="z_mail_badge">读取中</span></span><span class="zone-chev"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></span></div>
-  <div class="zone-meta" id="z_mail_meta">读取中…</div></div>
+  <div class="zone-meta" id="z_mail_meta"><div class="zr"><span class="zl">当前启用</span><span class="zc">：</span><span class="zv">读取中…</span></div><div class="zr"><span class="zl">发送方式</span><span class="zc">：</span><span class="zv">…</span></div><div class="zr"><span class="zl">生效范围</span><span class="zc">：</span><span class="zv">…</span></div></div></div>
 <div class="card zone zone-loc" data-zone="loc" onclick="go('loc')"><div class="zone-head"><span class="zicon zi-teal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-5.6 7-11a7 7 0 1 0-14 0c0 5.4 7 11 7 11z"/><circle cx="12" cy="10" r="2.6"/></svg></span><span class="zone-name">定位转发</span><span class="zone-right" onclick="event.stopPropagation()"><span class="switch"><input type="checkbox" id="master_loc" onchange="masterToggle('loc',this.checked)"><i></i></span><span class="badge" id="z_loc_badge">读取中</span></span><span class="zone-chev"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></span></div>
-  <div class="zone-meta" id="z_loc_meta">读取中…</div></div>
+  <div class="zone-meta" id="z_loc_meta"><div class="zr"><span class="zl">触发方式</span><span class="zc">：</span><span class="zv">读取中…</span></div><div class="zr"><span class="zl">发送方式</span><span class="zc">：</span><span class="zv">…</span></div><div class="zr"><span class="zl">指定暗号</span><span class="zc">：</span><span class="zv">…</span></div><div class="zr"><span class="zl">指定人</span><span class="zc">：</span><span class="zv">…</span></div></div></div>
 <div class="home-tools"><span class="status-btns" id="status_btns"><button class="log-btn hb-backup" data-icon="backup" onclick="openGw()" title="备份与恢复" aria-label="备份与恢复"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.2l6.8 2.7v5.3c0 4.7-2.9 7.9-6.8 9.6-3.9-1.7-6.8-4.9-6.8-9.6V5.9z"/><path d="M9.2 12.1l2 2 3.8-4"/></svg></button><button class="log-btn hb-log" data-icon="log" onclick="openLog()" title="日志" aria-label="日志"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="5.2" y="3.4" width="13.6" height="17.2" rx="3"/><path d="M9 8.2h6M9 12h6M9 15.8h3.8"/></svg></button><button class="log-btn theme-btn hb-theme" data-icon="theme" id="theme_btn" onclick="themeBtnClick()" title="主题：跟随系统" aria-label="切换主题"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M19.6 14.8A8.4 8.4 0 1 1 9.2 4.4a6.9 6.9 0 0 0 10.4 10.4z"/><path d="M18.2 3.2v3M16.7 4.7h3"/></svg></button></span></div>
 </div>
 
@@ -8881,12 +8892,14 @@ function reloc2Parse(o){const b=(String(o||"").match(/bind=(100\.[0-9.]+):(\d+):
   const known=/enabled=[01]/.test(String(o||"")); /* 读取失败显示未知，不误报开启/关闭 */
   return {known:known,unknown:!known,enabled:/enabled=1/.test(o),pid:(String(o||"").match(/pid=(\d+)/)||[])[1]||"",
     ip:b[1]||"",proxyPort:+(String(o||"").match(/proxy_port=(\d+)/)||[])[1]||8463,
-    uiPort:+(String(o||"").match(/ui_port=(\d+)/)||[])[1]||8464};}
+    uiPort:+(String(o||"").match(/ui_port=(\d+)/)||[])[1]||8464,
+    modOk:/MITM [^\n]*POST [^\n]*$/.test(String(o||"").trimEnd()), /* 末行是POST且无随后转发失败=改写成功;失败/无记录不打勾 */
+    modTime:(String(o||"").match(/(\d{4}\/\d{2}\/\d{2} \d{2}:\d{2}:\d{2}) MITM [^\n]*POST[^\n]*$/)||[])[1]||""};}
 function loadReloc2(){ /* Reloc2 开关卡:读开关/进程/尾网IP/端口,只读;并发调用共用同一 promise */
   if(reloc2LoadPromise)return reloc2LoadPromise;
   reloc2Busy=true;
   reloc2LoadPromise=(async()=>{
-    try{const r=await exec(`sh ${MOD}/reloc2.sh status 2>/dev/null`);const st=reloc2Parse(r.out);
+    try{const r=await exec(`sh ${MOD}/reloc2.sh status 2>/dev/null; grep -aE 'MITM .*POST|转发失败' /data/adb/universal_forward/reloc2.log 2>/dev/null | tail -n 1`);const st=reloc2Parse(r.out);
       reloc2State=(r.code===0&&st.known)?st:Object.assign({},reloc2State||{enabled:false,pid:"",ip:"",proxyPort:8463,uiPort:8464},{unknown:true,known:false});}
     catch(e){reloc2State=Object.assign({},reloc2State||{enabled:false,pid:"",ip:"",proxyPort:8463,uiPort:8464},{unknown:true,known:false});}
     reloc2Busy=false;reloc2LoadPromise=null;render();return reloc2State;})();
@@ -9895,7 +9908,7 @@ function renderZones(){updateFwOnline();syncMaster();renderVisit();
   const _sts=mappings.filter(m=>m.enabled).map(mapState);
   const _badge=probingNow&&!run?"探活进行中":run?run+" 当前已连通":_sts.some(x=>x.k==="bad")?"映射异常":_sts.length?"待机":"当前未连通";
   zone("z_fw_dot","z_fw_badge","z_fw_meta",run?"on":probingNow?"probing":_sts.some(x=>x.k==="bad")?"bad":"",_badge,
-    R([["映射监听",(()=>{const _on=mappings.filter(m=>mapOnline(m));return _on.map(m=>{const _via=_on.length===1?viaOf(m):"";return `<span class="dev-dot ${linkDotCls(m)}"></span><span class="app-name">${esc(m.name)}</span>${_on.length===1&&nodePing[m.node]!=null?` <span class="dev-ms ${nodePing[m.node]<50?"lat-good":nodePing[m.node]<=150?"lat-warn":"lat-bad"}">· ${nodePing[m.node]}ms</span>`:""}${_via?` <span class="via-tag ${_via==="直连"?"via-direct":"via-relay"}">${_via}</span>`:""}`;}).join("、")||"无";})()],["MCP",mcpLampHtml()],["设备列表",devList],["连接状态",connHtml()]]));
+    R([["映射监听",(()=>{const _on=mappings.filter(m=>mapOnline(m));const _rl=relocEngineOn()&&!_on.some(m=>/reloc/i.test(m.name))?`<span class="dev-dot ${reloc2State.pid?"on":"standby"}"></span><span class="app-name">Reloc</span>${reloc2State.modOk?` <span style="color:#1f9d4d;font-weight:700">✓</span>${reloc2State.modTime?` <span class="dev-ms">${reloc2State.modTime.slice(11,16)}</span>`:""}`:""}`:"";return (_on.map(m=>{const _via=_on.length===1?viaOf(m):"";return `<span class="dev-dot ${linkDotCls(m)}"></span><span class="app-name">${esc(m.name)}</span>${_on.length===1&&nodePing[m.node]!=null?` <span class="dev-ms ${nodePing[m.node]<50?"lat-good":nodePing[m.node]<=150?"lat-warn":"lat-bad"}">· ${nodePing[m.node]}ms</span>`:""}${_via?` <span class="via-tag ${_via==="直连"?"via-direct":"via-relay"}">${_via}</span>`:""}`;}).join("、")+(_rl?(_on.length?"、":"")+_rl:""))||"无";})()],["MCP",mcpLampHtml()],["设备列表",devList],["连接状态",connHtml()]]));
   const smsOn=!!smsBarkChannels().length||emailForwardEffective(); // 与发送方式/后端同口径，无可用通道不算开
   const smsBad=smsOn&&smsDaemon===false;
   const smsLast=lastParts(state.sms_last);
@@ -16244,7 +16257,7 @@ html[data-night="1"]:not([data-style="md"]) :is(#form_wrap,#reflect_wrap) .form 
 <style>/* 2026-12-27 工作正常下方运行中字移除:标题行只留绿灯+工作正常对齐;左下空白显探活活动,占用仍右端;行高固定不伸缩 */
 #page_home #pulse{flex:none!important;}
 #page_home .status-main{align-content:flex-start!important}
-#page_home #st_sub:empty{display:none!important}
+#page_home #st_sub:empty{display:block!important;height:18px!important}
 #page_home #probe_activity{flex:0 1 auto!important;min-width:0!important;height:16px!important;line-height:16px!important;
  font-size:11px!important;font-weight:600!important;color:var(--muted)!important;white-space:nowrap!important;
  overflow:hidden!important;text-overflow:ellipsis!important;text-align:left!important}
