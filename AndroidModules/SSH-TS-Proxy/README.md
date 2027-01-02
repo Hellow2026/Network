@@ -6,6 +6,16 @@
 
 > 署名：**Muse智造**
 
+## 引用上游（源码出处）
+
+本模块引用了以下上游项目的源码，在其基础上打包/打补丁，
+上游源码版权归原作者所有：
+
+| 上游 | 作者/组织 | 引用了什么 | 链接 |
+| --- | --- | --- | --- |
+| Dropbear | Matt Johnston | SSH 服务端源码（2026.95），本仓库只放补丁与 `localoptions.h`，编译时拉取上游源码打补丁 | https://github.com/mkj/dropbear （官网 https://matt.ucc.asn.au/dropbear/dropbear.html ） |
+| Tailscale | Tailscale Inc. | tailscaled 尾网客户端（安卓适配构建，BSD 许可，见 `source/module/licenses/`） | https://github.com/tailscale/tailscale |
+
 ## 目录内容
 
 | 路径 | 说明 |
