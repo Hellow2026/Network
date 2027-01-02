@@ -103,6 +103,17 @@ C 组件静态编译后可 UPX 压缩，reloc2 为 Go 构建（AGPL-3.0，
    （在家局域网直连、在外经 Tailscale 尾网，可用 fallback 组
    局域网优先、尾网兜底）。插件顺序：防回弹在前、定位改写在后；
    本地规则不要压住五定位域名。
+
+   各代理应用的 Reloc 模块直链（复制链接到对应应用里订阅/安装）：
+
+   | 应用 | 定位改写 | 防回弹 |
+   | --- | --- | --- |
+| Loon | [Loon-Reloc定位改写.plugin](https://raw.githubusercontent.com/Hellow2026/Network/main/Reloc/Loon-Reloc%E5%AE%9A%E4%BD%8D%E6%94%B9%E5%86%99.plugin) | [Loon-Reloc防回弹.plugin](https://raw.githubusercontent.com/Hellow2026/Network/main/Reloc/Loon-Reloc%E9%98%B2%E5%9B%9E%E5%BC%B9.plugin) |
+| Surge | [Surge-Reloc定位改写.sgmodule](https://raw.githubusercontent.com/Hellow2026/Network/main/Reloc/Surge-Reloc%E5%AE%9A%E4%BD%8D%E6%94%B9%E5%86%99.sgmodule) | [Surge-Reloc防回弹.sgmodule](https://raw.githubusercontent.com/Hellow2026/Network/main/Reloc/Surge-Reloc%E9%98%B2%E5%9B%9E%E5%BC%B9.sgmodule) |
+| 小火箭 Shadowrocket | [Shadowrocket-Reloc定位改写.module](https://raw.githubusercontent.com/Hellow2026/Network/main/Reloc/Shadowrocket-Reloc%E5%AE%9A%E4%BD%8D%E6%94%B9%E5%86%99.module) | [Shadowrocket-Reloc防回弹.module](https://raw.githubusercontent.com/Hellow2026/Network/main/Reloc/Shadowrocket-Reloc%E9%98%B2%E5%9B%9E%E5%BC%B9.module) |
+| Stash | [Stash-Reloc定位改写.stoverride](https://raw.githubusercontent.com/Hellow2026/Network/main/Reloc/Stash-Reloc%E5%AE%9A%E4%BD%8D%E6%94%B9%E5%86%99.stoverride) | [Stash-Reloc防回弹.stoverride](https://raw.githubusercontent.com/Hellow2026/Network/main/Reloc/Stash-Reloc%E9%98%B2%E5%9B%9E%E5%BC%B9.stoverride) |
+| 圈X Quantumult X | [QuantumultX-Reloc定位改写.list](https://raw.githubusercontent.com/Hellow2026/Network/main/Reloc/QuantumultX-Reloc%E5%AE%9A%E4%BD%8D%E6%94%B9%E5%86%99.list) | [QuantumultX-Reloc防回弹.list](https://raw.githubusercontent.com/Hellow2026/Network/main/Reloc/QuantumultX-Reloc%E9%98%B2%E5%9B%9E%E5%BC%B9.list) |
+   | Surge 面板脚本 | [Surge-Reloc面板.js](https://raw.githubusercontent.com/Hellow2026/Network/main/Reloc/Surge-Reloc%E9%9D%A2%E6%9D%BF.js) | — |
 4. **生效与防回弹**：分享/刷新定位，位置变成选点坐标即改写成功；
    成功后再开启防回弹插件（两 gs-loc 域名 REJECT）防跳回真实位置。
 5. **重新定位**：先关防回弹，再回选点页换坐标保存，分享定位确认
@@ -113,7 +124,6 @@ C 组件静态编译后可 UPX 压缩，reloc2 为 Go 构建（AGPL-3.0，
 7. **注意**：只改 Wi-Fi/基站网络定位，不改 GPS；防回弹挡不住
    GPS 融合拉回，户外强 GPS 时仍可能跳回。改插件/策略组后复查
    五域名实际命中规则，本地规则压住插件会让改写静默失效。
-   插件直链见仓库 `Reloc/README.md`。
 
 ## 面板截图
 
