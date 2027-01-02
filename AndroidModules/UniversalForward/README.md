@@ -1,8 +1,7 @@
 # 通用转发（Universal Forward）v1.0 / versionCode 40
 
 安卓 root 模块：邮件转发、短信转发、定位转发、映射（TCP/UDP）转发
-与 Reloc 定位改写，带单文件 Web 面板。现行面板为 try27 版
-（老 CSS 层逐批清理后的版本，JS 未动）。
+与 Reloc 定位改写，带单文件 Web 面板。现行面板为 rewrite4 版（按页隔离重写）。
 
 > 署名：**Muse智造**
 
@@ -20,11 +19,14 @@
   [magisk-tailscaled](https://github.com/anasfanani/magisk-tailscaled)）。
   本模块不依赖 SSH/Dropbear，SSH 只是远程维护用。映射本体
   （bin/net-mux、配置 /data/adb/universal_forward/mappings.conf）
-  不依赖合集，两种装法转发都能用；但现行版有三处尾网调用写死
-  合集目录的 tailscale（节点名解析、取尾网 IP 绑监听、面板
-  设备/Serve/SSH 记录），只装独立 Tailscale 模块时这三处会降级：节点名
-  失效退 DNS、绑尾网降级 127.0.0.1、面板那几项显示为空，
-  字面 IP 转发、本地监听、reflect、选点不受影响。
+  不依赖合集，两种装法转发都能用。尾网调用已改为自动发现
+  （ts-find.sh）：按名单挨个找 tailscale（合集优先，其次
+  Shellscaled、magisk-tailscaled、KernelSU-Tailscaled、tailmask
+  与 PATH/通配路径），找到后须 status 验证能连上正在运行的
+  daemon 才采用，防多装选错；节点名解析、取尾网 IP 绑监听、
+  面板设备/Serve 记录都走发现结果。找不到尾网时映射总开关
+  保持可开，映射卡徽章与设备列表标「尾网未连接」变灰提示；
+  此时节点名目标转不过去，字面 IP 的局域网映射仍可用。
 - **邮件、短信、定位三个功能区不依赖合集**，装上本模块即可
   独立使用。Reloc 引擎在家可局域网直连，在外经尾网连是可选
   增强（选点页 8464 只听尾网，打开选点需要尾网）。
