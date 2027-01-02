@@ -14,15 +14,15 @@
   能远程连通；没有尾网时映射只能在局域网内用。尾网与 SSH
   两种装法都可以：装 **SSH-TS-Proxy 合集**一个模块（尾网+SSH
   一体，SSH 2222 还可远程部署排障），或分开装独立的
-  **Tailscale 模块**（如 anasfanani 的
-  [magisk-tailscaled](https://github.com/anasfanani/magisk-tailscaled)）
-  与 **SSH 模块**（如 VD171 的
-  [VD-dropbear](https://github.com/VD171/VD-dropbear)）两个模块。
-  映射本体
+  **Tailscale 模块**（如 KyuubiRan 的
+  [Shellscaled](https://github.com/KyuubiRan/Shellscaled)、
+  anasfanani 的
+  [magisk-tailscaled](https://github.com/anasfanani/magisk-tailscaled)）。
+  本模块不依赖 SSH/Dropbear，SSH 只是远程维护用。映射本体
   （bin/net-mux、配置 /data/adb/universal_forward/mappings.conf）
   不依赖合集，两种装法转发都能用；但现行版有三处尾网调用写死
   合集目录的 tailscale（节点名解析、取尾网 IP 绑监听、面板
-  设备/Serve/SSH 记录），只装独立两模块时这三处会降级：节点名
+  设备/Serve/SSH 记录），只装独立 Tailscale 模块时这三处会降级：节点名
   失效退 DNS、绑尾网降级 127.0.0.1、面板那几项显示为空，
   字面 IP 转发、本地监听、reflect、选点不受影响。
 - **邮件、短信、定位三个功能区不依赖合集**，装上本模块即可
