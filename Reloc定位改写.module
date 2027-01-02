@@ -1,0 +1,10 @@
+#!name=Reloc定位改写
+#!desc=定位改写成功后开启Reloc防回弹
+#!icon=https://raw.githubusercontent.com/Reukix/Reloc/main/docs/icon.png
+
+[Rule]
+DOMAIN,gs-loc.apple.com,PROXY
+DOMAIN,gs-loc-cn.apple.com,PROXY
+DOMAIN,gsp-ssl.ls.apple.com,PROXY
+DOMAIN,bluedot.is.autonavi.com,PROXY
+DOMAIN,bluedot.is.autonavi.com.gds.alibabadns.com,PROXY
