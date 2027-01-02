@@ -39,7 +39,7 @@ EOF
 
 pid_alive() { [ -n "$1" ] && [ -d "/proc/$1" ]; }
 # PID 会被系统复用:只认命令行对得上的进程,防误判运行/误杀无关进程
-pid_is() { pid_alive "$1" && tr '\0' ' ' < "/proc/$1/cmdline" 2>/dev/null | grep -q "$2"; }
+pid_is() { pid_alive "$1" && grep -qa "$2" "/proc/$1/cmdline" 2>/dev/null; }
 wb_alive() { pid_is "$1" "wb2api"; }
 fwd_alive() { pid_is "$1" "fwd.sh"; }
 wait_dead() { N=0; while pid_alive "$1" && [ $N -lt 25 ]; do sleep 0.2 2>/dev/null || sleep 1; N=$((N+1)); done; ! pid_alive "$1"; }

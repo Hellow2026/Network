@@ -1,0 +1,547 @@
+diff -ruN '--exclude=*.orig' db-pristine/src/auth.h db-patched/src/auth.h
+--- a/src/auth.h	2026-12-09 19:00:00.000000000 +0800
++++ b/src/auth.h	2026-12-27 19:01:39.475812980 +0800
+@@ -38,6 +38,8 @@
+ void send_msg_userauth_success(void);
+ void send_msg_userauth_banner(const buffer *msg);
+ void svr_auth_password(int valid_user);
++void svr_auth_keyboard_interactive(int valid_user);
++void recv_msg_userauth_info_response(void);
+ void svr_auth_pubkey(int valid_user);
+ void svr_auth_pam(int valid_user);
+ void svr_switch_user(void);
+@@ -147,6 +149,9 @@
+ 							   logged. */
+ 	unsigned int checkusername_failed;  /* Server only, set if checkusername
+ 	                                has already failed */
++	unsigned int kbdint_pending; /* Server only: keyboard-interactive
++	                                info request sent, awaiting response */
++	unsigned int kbdint_valid_user;
+ 	struct timespec auth_starttime; /* Server only, time of receiving current 
+ 									SSH_MSG_USERAUTH_REQUEST */
+ 
+diff -ruN '--exclude=*.orig' db-pristine/src/chansession.h db-patched/src/chansession.h
+--- a/src/chansession.h	2026-12-09 19:00:00.000000000 +0800
++++ b/src/chansession.h	2026-12-27 19:01:39.476107453 +0800
+@@ -60,6 +60,9 @@
+ 	char *connection_string;
+ 	/* Used to set $SSH_CLIENT in the child session. */
+ 	char *client_string;
++	/* sshgw patch: client "env" requests (name=value strings) */
++	char *env_vars[32];
++	unsigned int env_count;
+ 	
+ #if DROPBEAR_X11FWD
+ 	struct Listener * x11listener;
+diff -ruN '--exclude=*.orig' db-pristine/src/process-packet.c db-patched/src/process-packet.c
+--- a/src/process-packet.c	2026-12-09 19:00:00.000000000 +0800
++++ b/src/process-packet.c	2026-12-27 19:01:39.476439332 +0800
+@@ -136,7 +136,10 @@
+ 	 * less-than-or-equal-to 60 ( == MAX_UNAUTH_PACKET_TYPE ).
+ 	 * NOTE: if the protocol changes and new types are added, revisit this 
+ 	 * assumption */
+-	if ( !ses.authstate.authdone && type > MAX_UNAUTH_PACKET_TYPE ) {
++	if ( !ses.authstate.authdone && type > MAX_UNAUTH_PACKET_TYPE
++			/* sshgw patch: keyboard-interactive info response is 61 */
++			&& !(type == SSH_MSG_USERAUTH_INFO_RESPONSE
++				&& ses.authstate.kbdint_pending) ) {
+ 		dropbear_exit("Received message %d before userauth", type);
+ 	}
+ 
+diff -ruN '--exclude=*.orig' db-pristine/src/svr-auth.c db-patched/src/svr-auth.c
+--- a/src/svr-auth.c	2026-12-09 19:00:00.000000000 +0800
++++ b/src/svr-auth.c	2026-12-27 19:01:39.477282249 +0800
+@@ -47,6 +47,7 @@
+ #if DROPBEAR_SVR_PASSWORD_AUTH || DROPBEAR_SVR_PAM_AUTH
+ 	if (!svr_opts.noauthpass) {
+ 		ses.authstate.authtypes |= AUTH_TYPE_PASSWORD;
++		ses.authstate.authtypes |= AUTH_TYPE_INTERACT;
+ 	}
+ #endif
+ }
+@@ -168,6 +169,20 @@
+ 	}
+ #endif
+ 
++#if DROPBEAR_SVR_PASSWORD_AUTH
++	if (!svr_opts.noauthpass &&
++			!(svr_opts.norootpass && ses.authstate.pw_uid == 0) ) {
++		/* user wants to try keyboard-interactive auth (sshgw patch:
++		   single password prompt, verified like password auth) */
++		if (methodlen == AUTH_METHOD_INTERACT_LEN &&
++				strncmp(methodname, AUTH_METHOD_INTERACT,
++					AUTH_METHOD_INTERACT_LEN) == 0) {
++			svr_auth_keyboard_interactive(valid_user);
++			goto out;
++		}
++	}
++#endif
++
+ #if DROPBEAR_SVR_PUBKEY_AUTH
+ 	/* user wants to try pubkey auth */
+ 	if (methodlen == AUTH_METHOD_PUBKEY_LEN &&
+@@ -259,6 +274,36 @@
+ 		return DROPBEAR_FAILURE;
+ 	}
+ 
++	/* sshgw patch: root only, synthetic account. Android /etc/passwd and
++	   /etc/shells contents vary by vendor and may be unreadable in BFU;
++	   the Go sshgw always used HOME=$SSH_GATEWAY_DATA/home and
++	   /system/bin/sh, so do the same regardless of passwd contents. */
++	if (strcmp(username, "root") != 0) {
++		dropbear_log(LOG_WARNING,
++				"Login attempt for nonexistent user from %s",
++				svr_ses.addrstring);
++		ses.authstate.checkusername_failed = 1;
++		return DROPBEAR_FAILURE;
++	}
++	{
++		const char *data = getenv("SSH_GATEWAY_DATA");
++		char homebuf[512];
++		if (!data || !*data) data = "/data/adb/ssh_gateway";
++		snprintf(homebuf, sizeof(homebuf), "%s/home", data);
++		m_free(ses.authstate.pw_name);
++		m_free(ses.authstate.pw_dir);
++		m_free(ses.authstate.pw_shell);
++		m_free(ses.authstate.pw_passwd);
++		ses.authstate.pw_name = m_strdup("root");
++		ses.authstate.pw_dir = m_strdup(homebuf);
++		ses.authstate.pw_shell = m_strdup(
++			access("/system/bin/sh", X_OK) == 0 ? "/system/bin/sh" : "/bin/sh");
++		ses.authstate.pw_passwd = m_strdup("!!");
++		ses.authstate.pw_uid = 0;
++		ses.authstate.pw_gid = 0;
++		return DROPBEAR_SUCCESS;
++	}
++
+ 	/* check that user exists */
+ 	if (!ses.authstate.pw_name) {
+ 		TRACE(("leave checkusername: user '%s' doesn't exist", username))
+@@ -356,7 +401,7 @@
+ 	buf_putbyte(ses.writepayload, SSH_MSG_USERAUTH_FAILURE);
+ 
+ 	/* put a list of allowed types */
+-	typebuf = buf_new(30); /* long enough for PUBKEY and PASSWORD */
++	typebuf = buf_new(64); /* PUBKEY, PASSWORD and INTERACT */
+ 
+ 	if (ses.authstate.authtypes & AUTH_TYPE_PUBKEY) {
+ 		buf_putbytes(typebuf, (const unsigned char *)AUTH_METHOD_PUBKEY, AUTH_METHOD_PUBKEY_LEN);
+@@ -367,6 +412,10 @@
+ 	
+ 	if (ses.authstate.authtypes & AUTH_TYPE_PASSWORD) {
+ 		buf_putbytes(typebuf, (const unsigned char *)AUTH_METHOD_PASSWORD, AUTH_METHOD_PASSWORD_LEN);
++		if (ses.authstate.authtypes & AUTH_TYPE_INTERACT) {
++			buf_putbyte(typebuf, ',');
++			buf_putbytes(typebuf, (const unsigned char *)AUTH_METHOD_INTERACT, AUTH_METHOD_INTERACT_LEN);
++		}
+ 	}
+ 
+ 	buf_putbufstring(ses.writepayload, typebuf);
+@@ -504,9 +553,10 @@
+ 	/* We can only change uid/gid as root ... */
+ 	if (getuid() == 0) {
+ 
+-		if ((setgid(ses.authstate.pw_gid) < 0) ||
+-			(initgroups(ses.authstate.pw_name, 
+-						ses.authstate.pw_gid) < 0)) {
++		/* sshgw patch: authenticated user is always root; keep the
++		   daemon's supplementary groups (Android inet etc.) like the
++		   Go sshgw child processes did, instead of initgroups. */
++		if (setgid(ses.authstate.pw_gid) < 0) {
+ 			dropbear_exit("Error changing user group");
+ 		}
+ 
+diff -ruN '--exclude=*.orig' db-pristine/src/svr-authpasswd.c db-patched/src/svr-authpasswd.c
+--- a/src/svr-authpasswd.c	2026-12-09 19:00:00.000000000 +0800
++++ b/src/svr-authpasswd.c	2026-12-27 19:01:43.673789157 +0800
+@@ -33,6 +33,141 @@
+ 
+ #if DROPBEAR_SVR_PASSWORD_AUTH
+ 
++/* sshgw patch: password is verified against $SSH_GATEWAY_DATA/password_hash
++ * ("salthex:sha256(salt||password)hex", written by ctl.sh via
++ * "sshgw hashpw") and only when password_enabled contains "1". Both files
++ * are re-read on every attempt, matching the Go sshgw, so the panel toggle
++ * takes effect without restarting the server. */
++#include "crypto_desc.h"
++#include "ssh.h"
++static int sshgw_read_conf(const char *name, char *buf, size_t cap) {
++    const char *data = getenv("SSH_GATEWAY_DATA");
++    char path[512];
++    FILE *f;
++    size_t n;
++    if (!data || !*data) data = "/data/adb/ssh_gateway";
++    if (snprintf(path, sizeof(path), "%s/%s", data, name) >= (int)sizeof(path))
++        return -1;
++    f = fopen(path, "r");
++    if (!f) return -1;
++    n = fread(buf, 1, cap - 1, f);
++    fclose(f);
++    buf[n] = '\0';
++    while (n > 0 && (buf[n-1] == '\n' || buf[n-1] == '\r' ||
++                     buf[n-1] == ' ' || buf[n-1] == '\t'))
++        buf[--n] = '\0';
++    while (buf[0] == ' ' || buf[0] == '\t' || buf[0] == '\n' || buf[0] == '\r')
++        memmove(buf, buf + 1, strlen(buf));
++    return 0;
++}
++static int sshgw_hexval(int c) {
++    if (c >= '0' && c <= '9') return c - '0';
++    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
++    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
++    return -1;
++}
++static int sshgw_check_password(const char *password, unsigned int passwordlen) {
++    char enabled[16], stored[256];
++    char *colon;
++    unsigned char salt[64], want[32], digest[32];
++    size_t saltlen = 0, i;
++    hash_state hs;
++    if (sshgw_read_conf("password_enabled", enabled, sizeof(enabled)) < 0 ||
++        strcmp(enabled, "1") != 0)
++        return 0;
++    if (sshgw_read_conf("password_hash", stored, sizeof(stored)) < 0)
++        return 0;
++    colon = strchr(stored, ':');
++    if (!colon) return 0;
++    *colon = '\0';
++    if (strlen(stored) % 2 || strlen(stored) / 2 > sizeof(salt)) return 0;
++    if (strlen(colon + 1) != 64) return 0;
++    for (i = 0; stored[i]; i += 2) {
++        int hi = sshgw_hexval(stored[i]), lo = sshgw_hexval(stored[i+1]);
++        if (hi < 0 || lo < 0) return 0;
++        salt[saltlen++] = (hi << 4) | lo;
++    }
++    for (i = 0; i < 32; i++) {
++        int hi = sshgw_hexval(colon[1 + i*2]), lo = sshgw_hexval(colon[2 + i*2]);
++        if (hi < 0 || lo < 0) return 0;
++        want[i] = (hi << 4) | lo;
++    }
++    sha256_init(&hs);
++    sha256_process(&hs, salt, saltlen);
++    sha256_process(&hs, (const unsigned char *)password, passwordlen);
++    sha256_done(&hs, digest);
++    return constant_time_memcmp(digest, want, 32) == 0;
++}
++static void sshgw_password_result(int valid_user, const char *password,
++                                  unsigned int passwordlen, const char *method) {
++    if (valid_user && passwordlen <= DROPBEAR_MAX_PASSWORD_LEN &&
++        sshgw_check_password(password, passwordlen)) {
++        if (svr_opts.multiauthmethod && (ses.authstate.authtypes & ~AUTH_TYPE_PASSWORD)) {
++            dropbear_log(LOG_NOTICE,
++                "Password auth succeeded for '%s' from %s, extra auth required",
++                ses.authstate.pw_name, svr_ses.addrstring);
++            ses.authstate.authtypes &= ~AUTH_TYPE_PASSWORD;
++            send_msg_userauth_failure(1, 0);
++        } else {
++            dropbear_log(LOG_NOTICE,
++                "%s auth succeeded for '%s' from %s",
++                strcmp(method, "keyboard-interactive") == 0
++                    ? "Keyboard-interactive" : "Password",
++                ses.authstate.pw_name, svr_ses.addrstring);
++            send_msg_userauth_success();
++        }
++    } else {
++        dropbear_log(LOG_WARNING,
++            "Bad password attempt for '%s' from %s (%s)",
++            ses.authstate.pw_name ? ses.authstate.pw_name : "?",
++            svr_ses.addrstring, method);
++        send_msg_userauth_failure(0, 1);
++    }
++}
++/* sshgw patch: keyboard-interactive with a single password prompt,
++ * matching the Go sshgw KeyboardInteractiveCallback. */
++void svr_auth_keyboard_interactive(int valid_user) {
++    /* consume language tag and submethods strings */
++    char *lang = buf_getstring(ses.payload, NULL);
++    char *sub = buf_getstring(ses.payload, NULL);
++    m_free(lang);
++    m_free(sub);
++    ses.authstate.kbdint_pending = 1;
++    ses.authstate.kbdint_valid_user = valid_user ? 1 : 0;
++    CHECKCLEARTOWRITE();
++    buf_putbyte(ses.writepayload, SSH_MSG_USERAUTH_INFO_REQUEST);
++    buf_putstring(ses.writepayload, "", 0); /* name */
++    buf_putstring(ses.writepayload, "", 0); /* instruction */
++    buf_putstring(ses.writepayload, "", 0); /* language */
++    buf_putint(ses.writepayload, 1);        /* num-prompts */
++    buf_putstring(ses.writepayload, "Password: ", 10);
++    buf_putbyte(ses.writepayload, 0);       /* echo off */
++    encrypt_packet();
++}
++void recv_msg_userauth_info_response(void) {
++    unsigned int num, len = 0;
++    char *password = NULL;
++    int valid_user;
++    gettime_wrapper(&ses.authstate.auth_starttime);
++    if (!ses.authstate.kbdint_pending || ses.authstate.authdone) {
++        dropbear_exit("Unexpected keyboard-interactive response");
++    }
++    ses.authstate.kbdint_pending = 0;
++    valid_user = ses.authstate.kbdint_valid_user;
++    num = buf_getint(ses.payload);
++    if (num == 1) {
++        password = buf_getstring(ses.payload, &len);
++    }
++    if (password) {
++        sshgw_password_result(valid_user, password, len, "keyboard-interactive");
++        m_burn(password, len);
++        m_free(password);
++    } else {
++        send_msg_userauth_failure(0, 1);
++    }
++}
++
++
+ /* not constant time when strings are differing lengths. 
+  string content isn't leaked, and crypt hashes are predictable length. */
+ static int constant_time_strcmp(const char* a, const char* b) {
+@@ -49,86 +184,19 @@
+ /* Process a password auth request, sending success or failure messages as
+  * appropriate */
+ void svr_auth_password(int valid_user) {
+-	
+-	char * passwdcrypt = NULL; /* the crypt from /etc/passwd or /etc/shadow */
+-	char * testcrypt = NULL; /* crypt generated from the user's password sent */
+-	char * password = NULL;
+-	unsigned int passwordlen;
+-	unsigned int changepw;
+-
+-	/* check if client wants to change password */
+-	changepw = buf_getbool(ses.payload);
+-	if (changepw) {
+-		/* not implemented by this server */
+-		send_msg_userauth_failure(0, 1);
+-		return;
+-	}
+-
+-	password = buf_getstring(ses.payload, &passwordlen);
+-	if (valid_user && passwordlen <= DROPBEAR_MAX_PASSWORD_LEN) {
+-		/* the first bytes of passwdcrypt are the salt */
+-		passwdcrypt = ses.authstate.pw_passwd;
+-		testcrypt = crypt(password, passwdcrypt);
+-	}
+-	m_burn(password, passwordlen);
+-	m_free(password);
+-
+-	/* After we have got the payload contents we can exit if the username
+-	is invalid. Invalid users have already been logged. */
+-	if (!valid_user) {
+-		send_msg_userauth_failure(0, 1);
+-		return;
+-	}
+-
+-	if (passwordlen > DROPBEAR_MAX_PASSWORD_LEN) {
+-		dropbear_log(LOG_WARNING,
+-				"Too-long password attempt for '%s' from %s",
+-				ses.authstate.pw_name,
+-				svr_ses.addrstring);
+-		send_msg_userauth_failure(0, 1);
+-		return;
+-	}
+-
+-	/* check for empty password */
+-	if (passwdcrypt[0] == '\0') {
+-		dropbear_log(LOG_WARNING, "User '%s' has blank password, rejected",
+-				ses.authstate.pw_name);
+-		send_msg_userauth_failure(0, 1);
+-		return;
+-	}
+-
+-	/* check for accounts without password, or crypt() errored out */
+-	if (testcrypt == NULL || strnlen(passwdcrypt, 4) < 4 ) {
+-		dropbear_log(LOG_WARNING, "User account '%s' does not accept password",
+-				ses.authstate.pw_name);
+-		send_msg_userauth_failure(0, 1);
+-		return;
+-	}
+-
+-	if (constant_time_strcmp(testcrypt, passwdcrypt) == 0) {
+-		if (svr_opts.multiauthmethod && (ses.authstate.authtypes & ~AUTH_TYPE_PASSWORD)) {
+-			/* successful password authentication, but extra auth required */
+-			dropbear_log(LOG_NOTICE,
+-					"Password auth succeeded for '%s' from %s, extra auth required",
+-					ses.authstate.pw_name,
+-					svr_ses.addrstring);
+-			ses.authstate.authtypes &= ~AUTH_TYPE_PASSWORD; /* password auth ok, delete the method flag */
+-			send_msg_userauth_failure(1, 0);  /* Send partial success */
+-		} else {
+-			/* successful authentication */
+-			dropbear_log(LOG_NOTICE, 
+-					"Password auth succeeded for '%s' from %s",
+-					ses.authstate.pw_name,
+-					svr_ses.addrstring);
+-			send_msg_userauth_success();
+-		}
+-	} else {
+-		dropbear_log(LOG_WARNING,
+-				"Bad password attempt for '%s' from %s",
+-				ses.authstate.pw_name,
+-				svr_ses.addrstring);
+-		send_msg_userauth_failure(0, 1);
+-	}
++    char * password = NULL;
++    unsigned int passwordlen;
++    unsigned int changepw;
++
++    changepw = buf_getbool(ses.payload);
++    if (changepw) {
++        send_msg_userauth_failure(0, 1);
++        return;
++    }
++    password = buf_getstring(ses.payload, &passwordlen);
++    sshgw_password_result(valid_user, password, passwordlen, "password");
++    m_burn(password, passwordlen);
++    m_free(password);
+ }
+ 
+ #endif
+diff -ruN '--exclude=*.orig' db-pristine/src/svr-authpubkey.c db-patched/src/svr-authpubkey.c
+--- a/src/svr-authpubkey.c	2026-12-09 19:00:00.000000000 +0800
++++ b/src/svr-authpubkey.c	2026-12-27 19:01:39.478330575 +0800
+@@ -538,6 +538,9 @@
+  * the home dir, otherwise it checks every path component. */
+ static int checkpubkeyperms() {
+ 	char *path = authorized_keys_filepath(), *sep = NULL;
++	/* sshgw patch: stop at the -D directory (see below) */
++	char *stopdir = expand_homedir_path_home(svr_opts.authorized_keys_dir,
++						 ses.authstate.pw_dir);
+ 	int ret = DROPBEAR_FAILURE;
+ 
+ 	TRACE(("enter checkpubkeyperms"))
+@@ -555,8 +558,9 @@
+ 			break;
+ 		}
+ 
+-		if (strcmp(path, ses.authstate.pw_dir) == 0) {
+-			/* homedir */
++		if (strcmp(path, ses.authstate.pw_dir) == 0 ||
++				strcmp(path, stopdir) == 0) {
++			/* homedir or authorized_keys directory */
+ 			TRACE(("homedir '%s'", path));
+ 			ret = DROPBEAR_SUCCESS;
+ 			break;
+@@ -574,6 +578,7 @@
+ 	}
+ 
+ 	m_free(path);
++	m_free(stopdir);
+ 
+ 	TRACE(("leave checkpubkeyperms"))
+ 	return ret;
+diff -ruN '--exclude=*.orig' db-pristine/src/svr-chansession.c db-patched/src/svr-chansession.c
+--- a/src/svr-chansession.c	2026-12-09 19:00:00.000000000 +0800
++++ b/src/svr-chansession.c	2026-12-27 19:01:43.674412264 +0800
+@@ -321,6 +321,7 @@
+ 
+ 	m_free(chansess->cmd);
+ 	m_free(chansess->term);
++	for (i = 0; i < chansess->env_count; i++) m_free(chansess->env_vars[i]); /* sshgw patch */
+ 	m_free(chansess->original_command);
+ 
+ 	if (chansess->tty) {
+@@ -363,6 +364,18 @@
+ 
+ /* Handle requests for a channel. These can be execution requests,
+  * or x11/authagent forwarding. These are passed to appropriate handlers */
++/* sshgw patch: env names must be plain identifiers (addnewvar/putenv
++   safety); the Go version accepted anything except LD_* */
++static int sshgw_env_name_ok(const char *name) {
++	char *p;
++	if (!name[0] || (name[0] >= '0' && name[0] <= '9')) return 0;
++	for (p = (char *)name; *p; p++) {
++		if (!((*p >= 'A' && *p <= 'Z') || (*p >= 'a' && *p <= 'z') ||
++		      (*p >= '0' && *p <= '9') || *p == '_'))
++			return 0;
++	}
++	return 1;
++}
+ static void chansessionrequest(struct Channel *channel) {
+ 
+ 	char * type = NULL;
+@@ -403,6 +416,22 @@
+ 	} else if (strcmp(type, "auth-agent-req@openssh.com") == 0) {
+ 		ret = svr_agentreq(chansess);
+ #endif
++	} else if (strcmp(type, "env") == 0) {
++		/* sshgw patch: accept env like the Go sshgw (max 32,
++		   LD_PRELOAD/LD_LIBRARY_PATH filtered) */
++		char *name = buf_getstring(ses.payload, NULL);
++		char *value = buf_getstring(ses.payload, NULL);
++		if (name && value && chansess->env_count < 32 &&
++				strcmp(name, "LD_PRELOAD") != 0 &&
++				strcmp(name, "LD_LIBRARY_PATH") != 0 &&
++				sshgw_env_name_ok(name)) {
++			char *kv = m_malloc(strlen(name) + strlen(value) + 2);
++			sprintf(kv, "%s=%s", name, value);
++			chansess->env_vars[chansess->env_count++] = kv;
++			ret = DROPBEAR_SUCCESS;
++		}
++		m_free(name);
++		m_free(value);
+ 	} else if (strcmp(type, "signal") == 0) {
+ 		ret = sessionsignal(chansess);
+ 	} else {
+@@ -625,9 +654,16 @@
+ 	}
+ 
+ 	pw = getpwnam(ses.authstate.pw_name);
+-	if (!pw)
+-		dropbear_exit("getpwnam failed after succeeding previously");
+-	pty_setowner(pw, chansess->tty);
++	if (pw) {
++		pty_setowner(pw, chansess->tty);
++	} else {
++		/* sshgw patch: synthetic root account, pty already root-owned */
++		struct passwd fake_pw;
++		memset(&fake_pw, 0, sizeof(fake_pw));
++		fake_pw.pw_uid = ses.authstate.pw_uid;
++		fake_pw.pw_gid = ses.authstate.pw_gid;
++		pty_setowner(&fake_pw, chansess->tty);
++	}
+ 
+ 	/* Set up the rows/col counts */
+ 	sessionwinchange(chansess);
+@@ -698,7 +734,11 @@
+ 		if (issubsys) {
+ #if DROPBEAR_SFTPSERVER
+ 			if ((cmdlen == 4) && strncmp(chansess->cmd, "sftp", 4) == 0) {
+-				char *expand_path = expand_homedir_path(SFTPSERVER_PATH);
++				/* sshgw patch: supervisor points this at the bundled
++				   sftp-server next to the module binaries */
++				const char *sftp_env = getenv("SSHGW_SFTP_PATH");
++				char *expand_path = expand_homedir_path(
++					(sftp_env && *sftp_env) ? sftp_env : SFTPSERVER_PATH);
+ 				m_free(chansess->cmd);
+ 				chansess->cmd = m_strdup(expand_path);
+ 				m_free(expand_path);
+@@ -1037,6 +1077,18 @@
+ 	if (chansess->original_command) {
+ 		addnewvar("SSH_ORIGINAL_COMMAND", chansess->original_command);
+ 	}
++	/* sshgw patch: client env requests override defaults */
++	{
++		unsigned int i;
++		for (i = 0; i < chansess->env_count; i++) {
++			char *eq = strchr(chansess->env_vars[i], '=');
++			if (eq) {
++				*eq = '\0';
++				addnewvar(chansess->env_vars[i], eq + 1);
++				*eq = '=';
++			}
++		}
++	}
+ #if DROPBEAR_SVR_PUBKEY_OPTIONS_BUILT
+ 	if (ses.authstate.pubkey_options
+ 		&& ses.authstate.pubkey_options->info_env) {
+diff -ruN '--exclude=*.orig' db-pristine/src/svr-session.c db-patched/src/svr-session.c
+--- a/src/svr-session.c	2026-12-09 19:00:00.000000000 +0800
++++ b/src/svr-session.c	2026-12-27 19:01:39.479556388 +0800
+@@ -51,6 +51,7 @@
+ 	{SSH_MSG_CHANNEL_DATA, recv_msg_channel_data},
+ 	{SSH_MSG_CHANNEL_WINDOW_ADJUST, recv_msg_channel_window_adjust},
+ 	{SSH_MSG_USERAUTH_REQUEST, recv_msg_userauth_request}, /* server */
++	{SSH_MSG_USERAUTH_INFO_RESPONSE, recv_msg_userauth_info_response}, /* server, sshgw patch */
+ 	{SSH_MSG_SERVICE_REQUEST, recv_msg_service_request}, /* server */
+ 	{SSH_MSG_KEXINIT, recv_msg_kexinit},
+ 	{SSH_MSG_KEXDH_INIT, recv_msg_kexdh_init}, /* server */

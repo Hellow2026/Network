@@ -1377,20 +1377,15 @@ button,.themeSw,.keyIconBtn,.logIconBtn,.gearBtn,.cat{
 .statsSwBar button.restart.arm{background:linear-gradient(145deg,rgba(255,104,96,.90),rgba(178,24,18,.88))!important}
 .statsSwBar .sw:not(.on){background:linear-gradient(145deg,rgba(214,220,232,.80),rgba(142,150,166,.78))!important}
 </style>
-<style>/* 主页下拉刷新:红绿灯在国内/GL健康之间 */
+<style>/* 主页下拉刷新红绿灯:JS会把它挪进标题行.head;此处为挪动前/JS失效时在statsGrid内的居中兜底,单层无叠加 */
 .statsGrid{position:relative}
-.mainPtr{position:absolute;left:50%;top:16px;z-index:5;height:24px;padding:0;gap:7px;background:none!important;border:none!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;transform:translate(-50%,-6px) scale(.92);opacity:0;pointer-events:none}
-.mainPtr.show{transform:translate(-50%,0) scale(1);opacity:1}
-.mainPtr .pd{width:12px;height:12px;opacity:.45;box-shadow:0 1px 3px rgba(0,0,0,.22);transition:opacity .15s,transform .15s}
+.mainPtr{position:absolute;left:50%;top:50%;z-index:5;width:50px;height:18px;padding:0;gap:7px;align-items:center;justify-content:center;box-sizing:border-box;background:none!important;border:none!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;transform:translate(-50%,-50%) scale(.92);opacity:0;pointer-events:none}
+.mainPtr.show{transform:translate(-50%,-50%) scale(1);opacity:1}
+.mainPtr .pd{width:12px;height:12px;flex:none;opacity:.45;box-shadow:0 1px 3px rgba(0,0,0,.22);transition:opacity .15s,transform .15s}
 .mainPtr .pd.r{background:#ff1a1a}.mainPtr .pd.y{background:#ffb300}.mainPtr .pd.g{background:#00c853}
 .mainPtr .pd.lit{opacity:1;transform:translateY(-1px)}
-</style>
-<style>/* 红绿灯与国内/GL健康字符同行居中;健康标签去胶囊遮罩 */
+/* 健康标签去胶囊遮罩 */
 .statsGrid .stat>span,html[data-theme="dark"] .statsGrid .stat:first-child>span,html[data-theme="dark"] .statsGrid .stat:last-child>span{background:transparent!important;background-image:none!important;padding:0!important;border:none!important;border-radius:0!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;line-height:1.45!important;margin:0 auto 3px!important;width:auto!important;max-width:100%!important;color:var(--muted)!important}
-.mainPtr{top:1px!important;height:18px!important;align-items:center!important;width:max-content!important;max-width:calc(100% - 8px)!important;box-sizing:border-box!important}
-</style>
-<style>/* 红绿灯移到成功率上方:两边过期积分之间,与过期行同高居中 */
-.mainPtr{top:auto!important;bottom:1px!important}
 </style>
 <style>/* 玻璃效果全去:MD扁平 tonal 配色,无渐变/无模糊/无内高光 */
 :root{--bg:#f7f9fc!important;--card:#ffffff!important;--input:#f0f4f9!important;--line:#d7dee8!important;--glass-border:#d7dee8!important;--shadow:0 1px 3px rgba(0,0,0,.10)!important;--blue:#0b57d0!important;--green:#146c2e!important;--orange:#b25e09!important;--purple:#6750a4!important;--teal:#006a6a!important;--red:#b3261e!important}
@@ -1547,6 +1542,50 @@ html[data-theme="dark"] .statsSwBar button.restart.arm{background:linear-gradien
 @media(prefers-color-scheme:dark){html:not([data-theme="light"]) .statsSwBar button.restart{background:#3a3232!important;border-color:#4d4140!important;color:#b09a97!important;box-shadow:none!important}
 html:not([data-theme="light"]) .statsSwBar button.restart.gwOn{background:linear-gradient(145deg,#c23329,#8a1710)!important;border-color:#6e100b!important;color:#fff!important;box-shadow:0 4px 12px rgba(160,30,22,.45),inset 0 1px 1px rgba(255,255,255,.35),inset 0 -8px 14px rgba(60,3,0,.35)!important}
 html:not([data-theme="light"]) .statsSwBar button.restart.arm{background:linear-gradient(145deg,#a51f16,#6e0b06)!important;border-color:#520702!important;color:#fff!important}}
+</style>
+<style>/* 2026-12-27 定版:健康卡包住图标+红绿灯一张卡去阴影;红绿灯定宽居中对齐网关重启;下方输入框下划线分隔 */
+.card.grow1 .statsBox{margin-top:0!important;box-shadow:none!important}
+.card.grow1 .statsBox .head{width:100%;box-shadow:none!important}
+.card.grow1,.card.grow1 .statsBox{box-shadow:none!important}
+/* 红绿灯对齐网关重启正上方:标题行整体translateX(20px)右挪,灯在行内须左移20抵消,中心=卡片中心=中间重启列中心;定宽50(3x12+2x7) */
+.card.grow1 .head .mainPtr{left:calc(50% - 20px)!important;top:50%!important;bottom:auto!important;
+ width:50px!important;min-width:50px!important;max-width:50px!important;height:18px!important;
+ margin:0!important;padding:0!important;justify-content:center!important;box-sizing:border-box!important;
+ transform:translate(-50%,-50%) scale(.92)!important;transform-origin:center!important}
+.card.grow1 .head .mainPtr.show{transform:translate(-50%,-50%) scale(1)!important}
+.statsSwBar{display:grid!important;grid-template-columns:1fr 1fr 1fr!important;justify-content:initial!important}
+.statsSwBar .miniSw{align-items:center!important;justify-content:flex-start!important}
+/* 下方参数:每个输入框下方一条下划线,与下方参数隔开 */
+.card.grow2 .paramBox{background:transparent!important;border:none!important;border-bottom:1px solid var(--line)!important;
+ border-radius:0!important;box-shadow:none!important;padding-left:2px!important;padding-right:2px!important;margin-bottom:10px!important}
+.card.grow2 #minisUrl{margin-bottom:2px!important}
+</style>
+<style>/* 2026-12-28 标题行去卡片方框:标题/副标题透明只留文字;网关开关/开机自启仿网关重启质感 */
+.card.grow1>.head{background:transparent!important;background-image:none!important;border:none!important;border-radius:0!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;margin:0 0 6px!important;padding:0!important}
+.card.grow1>.head .titleBlock,.card.grow1>.head .titleBlock h1,.card.grow1>.head .titleBlock .sub,#subPort{background:transparent!important;background-image:none!important;border:none!important;border-radius:0!important;box-shadow:none!important;text-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;padding-left:0!important;padding-right:0!important}
+.card.grow1>.statsBox{margin-top:0!important}
+/* 两开关同重启:深色渐变+外发光+内高光+底部暗影,圆角与重启一致;开启绿/蓝,关闭灰 */
+.statsSwBar #swEnabled,.statsSwBar #swAuto{border-radius:10px!important;border:1px solid #c9ced6!important;color:#7a7f87!important;background:linear-gradient(145deg,#eef0f3,#d7dbe1)!important;background-image:linear-gradient(145deg,#eef0f3,#d7dbe1)!important;box-shadow:0 3px 9px rgba(0,0,0,.14),inset 0 1px 1px rgba(255,255,255,.75),inset 0 -8px 14px rgba(60,64,72,.14)!important}
+.statsSwBar #swEnabled.on{background:linear-gradient(145deg,#1fae5f,#0d7a3e)!important;background-image:linear-gradient(145deg,#1fae5f,#0d7a3e)!important;border-color:#0a5c2f!important;color:#fff!important;box-shadow:0 4px 12px rgba(20,140,70,.40),inset 0 1px 1px rgba(255,255,255,.45),inset 0 -8px 14px rgba(0,60,30,.30)!important}
+.statsSwBar #swAuto.on{background:linear-gradient(145deg,#1a7fe0,#0a56b8)!important;background-image:linear-gradient(145deg,#1a7fe0,#0a56b8)!important;border-color:#083f87!important;color:#fff!important;box-shadow:0 4px 12px rgba(15,100,200,.40),inset 0 1px 1px rgba(255,255,255,.45),inset 0 -8px 14px rgba(0,40,100,.30)!important}
+html[data-theme="dark"] .statsSwBar #swEnabled,html[data-theme="dark"] .statsSwBar #swAuto{background:linear-gradient(145deg,#3a3f47,#2b2f36)!important;background-image:linear-gradient(145deg,#3a3f47,#2b2f36)!important;border-color:#4a4f58!important;color:#a8adb5!important;box-shadow:0 3px 9px rgba(0,0,0,.30),inset 0 1px 1px rgba(255,255,255,.18),inset 0 -8px 14px rgba(0,0,0,.30)!important}
+html[data-theme="dark"] .statsSwBar #swEnabled.on{background:linear-gradient(145deg,#1c9a54,#0b6b36)!important;background-image:linear-gradient(145deg,#1c9a54,#0b6b36)!important;border-color:#084d27!important;color:#fff!important;box-shadow:0 4px 12px rgba(15,130,65,.45),inset 0 1px 1px rgba(255,255,255,.35),inset 0 -8px 14px rgba(0,50,25,.35)!important}
+html[data-theme="dark"] .statsSwBar #swAuto.on{background:linear-gradient(145deg,#1772cc,#094fa8)!important;background-image:linear-gradient(145deg,#1772cc,#094fa8)!important;border-color:#073a7c!important;color:#fff!important;box-shadow:0 4px 12px rgba(10,90,190,.45),inset 0 1px 1px rgba(255,255,255,.35),inset 0 -8px 14px rgba(0,35,90,.35)!important}
+@media(prefers-color-scheme:dark){html:not([data-theme="light"]) .statsSwBar #swEnabled,html:not([data-theme="light"]) .statsSwBar #swAuto{background:linear-gradient(145deg,#3a3f47,#2b2f36)!important;background-image:linear-gradient(145deg,#3a3f47,#2b2f36)!important;border-color:#4a4f58!important;color:#a8adb5!important;box-shadow:0 3px 9px rgba(0,0,0,.30),inset 0 1px 1px rgba(255,255,255,.18),inset 0 -8px 14px rgba(0,0,0,.30)!important}
+html:not([data-theme="light"]) .statsSwBar #swEnabled.on{background:linear-gradient(145deg,#1c9a54,#0b6b36)!important;background-image:linear-gradient(145deg,#1c9a54,#0b6b36)!important;border-color:#084d27!important;color:#fff!important;box-shadow:0 4px 12px rgba(15,130,65,.45),inset 0 1px 1px rgba(255,255,255,.35),inset 0 -8px 14px rgba(0,50,25,.35)!important}
+html:not([data-theme="light"]) .statsSwBar #swAuto.on{background:linear-gradient(145deg,#1772cc,#094fa8)!important;background-image:linear-gradient(145deg,#1772cc,#094fa8)!important;border-color:#073a7c!important;color:#fff!important;box-shadow:0 4px 12px rgba(10,90,190,.45),inset 0 1px 1px rgba(255,255,255,.35),inset 0 -8px 14px rgba(0,35,90,.35)!important}}
+.statsSwBar #swEnabled .swIcon,.statsSwBar #swAuto .swIcon{filter:drop-shadow(0 1px 1px rgba(0,0,0,.25))!important}
+</style>
+<style>/* 2026-12-28 两开关改回胶囊圆角:999px,保留渐变高光质感 */
+.statsSwBar #swEnabled,.statsSwBar #swAuto{border-radius:999px!important}
+</style>
+<style>/* 2026-12-29 运行中胶囊:首列按内容扩宽,灯与时长完整留在胶囊内,内存/PID列收缩省略 */
+.card.grow1 .headState{grid-template-columns:minmax(max-content,auto) minmax(0,1fr) minmax(0,auto)!important;overflow:hidden!important}
+.card.grow1 .hsLine{width:max-content!important;max-width:100%!important;justify-self:center!important;justify-content:center!important;overflow:hidden!important;gap:4px!important;letter-spacing:0!important}
+.card.grow1 .hsLine .dot{flex:none!important}
+.card.grow1 .hsLine #state{flex:none!important}
+.card.grow1 .hsLine .upInline{flex:none!important;white-space:nowrap!important}
+.card.grow1 .hsMem,.card.grow1 .hsPid{overflow:hidden!important;text-overflow:ellipsis!important;min-width:0!important}
 </style>
 </head><body><script>document.body.classList.add("boot")</script><div class="wrap">
 
@@ -2116,4 +2155,13 @@ wrap.addEventListener("click",function(e){if(suppress){e.preventDefault();e.stop
 })();
 </script>
 
+<style>/* 下拉刷新:顶部图标+标题暂时消失,红黄绿在标题位置播两循环(2.8s)后内容回来;灯的定位只在上方定版层一处,这里不重复 */
+.card.grow1 .head{position:relative}
+body.ptr-on .card.grow1 .head>*:not(.mainPtr){opacity:0!important;transition:opacity .15s}
+.card.grow1 .head .mainPtr{z-index:6}
+</style>
+<script>(function(){var el=document.getElementById("mainPtr"),head=document.querySelector(".card.grow1 .head");
+if(el&&head){head.appendChild(el);
+new MutationObserver(function(){document.body.classList.toggle("ptr-on",el.classList.contains("show"));})
+.observe(el,{attributes:true,attributeFilter:["class"]});}})();</script>
 </body></html>

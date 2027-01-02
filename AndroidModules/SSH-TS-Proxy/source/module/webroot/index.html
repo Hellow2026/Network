@@ -59,10 +59,15 @@ h1{font-size:17px;font-weight:700}.sub{font-size:11.5px;color:var(--muted);margi
 input,textarea{width:100%;background:var(--input);border:1px solid var(--line);border-radius:11px;padding:10px;color:var(--text);font-size:14px;outline:none;margin-bottom:10px}
 textarea{min-height:84px;font-family:ui-monospace,Menlo,monospace;font-size:12px;resize:vertical}
 .dlg .btns{grid-template-columns:1fr 1fr}
-.logtabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px}.logtabs button{height:34px;border-radius:8px;border:1px solid var(--border,rgba(127,127,127,.25));background:transparent;color:inherit;font-size:13px}.logtabs button.on{background:linear-gradient(135deg,rgba(0,122,255,.85),rgba(90,200,250,.65));color:#fff;border-color:transparent}
-.loglist{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;line-height:1.75;white-space:pre-wrap;word-break:break-all}
+.loglist{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;line-height:1.75;white-space:pre-wrap;word-break:break-all;touch-action:pan-y}
+#logWrap{touch-action:pan-y}
 .logline{padding:5px 2px;border-bottom:1px solid var(--line);white-space:pre-wrap;word-break:break-all}
 .logline:last-child{border-bottom:none}
+.logline.evt{font-family:inherit;font-size:13px;line-height:1.55;font-weight:600;background:rgba(52,199,89,.14);border:1px solid rgba(52,199,89,.35);border-radius:10px;padding:7px 9px;margin:6px 0}
+.logline.evt.warn{background:rgba(255,149,0,.16);border-color:rgba(255,149,0,.45)}
+.logline.evt.stop{background:rgba(255,59,48,.13);border-color:rgba(255,59,48,.40)}
+.logline .zh{display:block;font-family:inherit;font-size:13.5px;font-weight:650;line-height:1.45}
+.logline .raw{display:block;opacity:.62;font-size:11px;line-height:1.6}
 .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(16px);background:var(--card);border:1px solid var(--glass-border);border-radius:14px;padding:9px 16px;font-size:13px;opacity:0;pointer-events:none;transition:.25s;z-index:99;box-shadow:var(--shadow);max-width:88vw;text-align:center}
 .toast.show{opacity:1;transform:translateX(-50%)}
 
@@ -92,12 +97,6 @@ select{width:100%;background:var(--input);border:1px solid var(--line);border-ra
 .minip .mc{flex:none;font-size:11px;padding:1px 7px;border-radius:7px;background:rgba(52,199,89,.16);color:var(--green)}
 .minip .mc.relay{background:rgba(255,149,0,.16);color:var(--orange)}
 .minip .mt{font-size:10.5px;font-weight:500;color:var(--muted)}
-.servechips{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:5px 0 2px}
-.servechips span{display:grid;grid-template-columns:40px 13px minmax(0,1fr);align-items:center;min-height:26px;box-sizing:border-box;font-size:10px;font-weight:600;letter-spacing:-.2px;font-family:ui-monospace,Menlo,monospace;background:var(--input);border:1px solid var(--line);border-radius:9px;padding:3px 6px}
-.servechips i{font-style:normal;min-width:0;overflow:visible;white-space:normal;word-break:break-all;line-height:1.25}.servechips .sp{text-align:left}.servechips .sa{text-align:center;opacity:.65}.servechips .st{text-align:left}
-.servechips span:only-child{grid-column:1/-1}.servechips span:not(:has(i)){display:flex;justify-content:center}
-.tsfoot{display:flex;flex-wrap:nowrap;gap:8px;white-space:nowrap;justify-content:space-between;font-size:11.5px;color:var(--muted);margin-top:6px}
-.tsfoot b{color:var(--text);font-weight:600}
 .foot{margin-top:auto;padding:6px 2px 2px;color:var(--muted);font-size:11px;text-align:center}
 
 /* fixed one-screen layout: page never scrolls/drag, only inner lists */
@@ -174,7 +173,6 @@ input,textarea,select{background:linear-gradient(180deg,rgba(255,255,255,.36),rg
 .dlg{background-color:var(--card);background-image:linear-gradient(160deg,rgba(90,200,250,.20),rgba(216,167,255,.12) 55%,rgba(126,226,160,.14))}
 .peerrow,.filerow{border-radius:10px}
 .peerrow:active,.filerow:active{background:color-mix(in srgb,var(--accent,var(--blue)) 10%,transparent)}
-.servechips span{background:linear-gradient(180deg,color-mix(in srgb,var(--blue) 10%,rgba(255,255,255,.30)),color-mix(in srgb,var(--blue) 5%,rgba(255,255,255,.10)))}
 .badge{background:linear-gradient(145deg,rgba(126,240,224,.4),rgba(10,166,166,.22))}
 h1{letter-spacing:.2px}
 
@@ -192,7 +190,7 @@ h1{letter-spacing:.2px}
 .stat b{display:flex;align-items:center;justify-content:center;gap:5px}
 .stat b .dot{display:inline-block;flex:none;margin:0;vertical-align:0}
 .stats.tsstats{grid-template-columns:.82fr 1.28fr .78fr 1.52fr;gap:4px}
-#tsIp,#tsHost{font-size:11px;white-space:normal;overflow:visible;text-overflow:clip;word-break:break-all;line-height:1.25}
+#tsIp{font-size:11px;white-space:normal;overflow:visible;text-overflow:clip;word-break:break-all;line-height:1.25}
 .stats .stat:first-child{text-align:center}
 .stats .stat:first-child b{justify-content:center}
 /* 已连接/尾网状态往左（撤回此前右移6px，回到居中）；TS开关右移，在线设备灯与已连接灯左对齐 */
@@ -282,11 +280,6 @@ input,textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:d
 .lp-dual .lp-ring-num{font-size:19px}
 .lp-dual .lp-bars{height:46px;padding-top:6px}
 .lp-dual .lp-sec+.lp-sec{margin-top:8px;padding-top:8px;border-top:1px solid color-mix(in srgb,var(--muted) 18%,transparent)}
-.lp-total{margin-top:9px;padding:7px 10px;border-radius:12px;display:flex;align-items:baseline;gap:8px;background:linear-gradient(145deg,rgba(10,132,255,.16),rgba(40,180,99,.14));border:1px solid color-mix(in srgb,var(--muted) 16%,transparent);font-size:12.5px}
-.lp-total span{color:var(--muted)}
-.lp-total b{margin-left:auto;font-size:15px;font-weight:800}
-.lp-total small{color:var(--muted);font-size:11px;white-space:nowrap}
-.lp-total+.lp-total{margin-top:6px;background:linear-gradient(145deg,rgba(142,68,236,.15),rgba(10,166,166,.13))}
 
 /* 传文件：整页可上下滑动（同设置页，页签吸顶，文件列表自然展开不内滚） */
 .wrap.scrollpage{overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch}
@@ -322,13 +315,10 @@ input,textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:d
 #tabs.tabdrag button{transition:transform .24s cubic-bezier(.2,.9,.25,1.12),background .18s,color .15s;will-change:transform}
 #tabs button.dragsrc{transition:none!important;position:relative;z-index:7;opacity:.97;background:linear-gradient(145deg,#5ac8fa,#007aff);color:#fff;box-shadow:0 10px 24px rgba(0,122,255,.38),inset 0 1px 0 rgba(255,255,255,.55)}
 #tabs button.dragtarget{background:color-mix(in srgb,#007aff 16%,rgba(255,255,255,.35));color:var(--text);box-shadow:inset 0 0 0 1px color-mix(in srgb,#007aff 42%,transparent)}
-/* 登录成功率/在线率字体缩小不超圈 */
+/* 成功率/在线率字体缩小不超圈 */
 .lp-dual .lp-ring-num{font-size:16px;letter-spacing:-.3px}
 .lp-dual .lp-ring-num small{font-size:9px;letter-spacing:0;white-space:nowrap}
 /* 共占用内存/总流量：后面分项两行对齐（总值右对齐同列，分项同列） */
-.lp-total{display:grid;grid-template-columns:72px 62px 1fr;align-items:baseline;column-gap:8px;font-variant-numeric:tabular-nums}
-.lp-total b{margin-left:0;text-align:right}
-.lp-total small{text-align:right;white-space:nowrap}
 
 /* 统计弹窗：左侧参数往左靠，右侧视觉区加宽，紫色设备柱不挤出 */
 .dlg.statglass{padding-left:10px;padding-right:12px}
@@ -368,15 +358,7 @@ body.swiping .pane .card{backdrop-filter:none;-webkit-backdrop-filter:none;box-s
 #tabs{transition:transform .28s cubic-bezier(.22,.9,.28,1),opacity .22s ease;will-change:transform}
 #tabs.tabs-hide{transform:translate3d(0,-120%,0);opacity:0;pointer-events:none}
 /* 共占用/总流量分项固定列：SSH/接收、数值、+、TS/发送、数值两行严格同列 */
-.lp-total small{display:grid;grid-template-columns:30px 54px 12px 30px 54px;align-items:baseline;justify-content:end;text-align:right;font-variant-numeric:tabular-nums}
-.lp-total small i{font-style:normal;text-align:left;color:var(--muted)}
-.lp-total small em{font-style:normal;text-align:right;color:var(--text);font-weight:700}
-.lp-total small u{text-decoration:none;text-align:center;color:var(--muted)}
 /* 共占用/总流量修回框内：列宽可收缩，末列数值不再被甩出框外，两行仍同列对齐 */
-.lp-total{grid-template-columns:64px 52px minmax(0,1fr);column-gap:6px;padding:7px 8px;overflow:hidden}
-.lp-total span,.lp-total b,.lp-total small{min-width:0}
-.lp-total small{display:grid;grid-template-columns:26px minmax(0,1fr) 10px 26px minmax(0,1fr);justify-content:stretch;font-size:10.5px}
-.lp-total small em{overflow:hidden;text-overflow:clip;white-space:nowrap}
 
 /* 沉浸后区域透明+圆角：页签栏悬浮玻璃，内容从下方透出，不再留实色条 */
 #tabs{position:relative;z-index:8;margin-bottom:-48px;border-radius:999px;background:linear-gradient(180deg,rgba(255,255,255,.24),rgba(255,255,255,.08));border:1px solid rgba(255,255,255,.42);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 6px 18px rgba(40,70,120,.10)}
@@ -401,26 +383,12 @@ body.swiping .pane .card{backdrop-filter:none;-webkit-backdrop-filter:none;box-s
 #tabs.tabs-hide{backdrop-filter:none;-webkit-backdrop-filter:none}
 
 /* 共占用/总流量：中间留白收窄、两行对齐、字体颜色加深 */
-.lp-total{grid-template-columns:58px 46px minmax(0,1fr);column-gap:3px;color:#0b1220}
-.lp-total span{color:#1c2738;font-weight:700}
-.lp-total b{color:#000;font-weight:800}
-.lp-total small{grid-template-columns:24px minmax(0,1fr) 8px 24px minmax(0,1fr);column-gap:2px}
-.lp-total small i{color:#2b3648;font-weight:700}
-.lp-total small em{color:#000;font-weight:800}
-.lp-total small u{color:#2b3648;font-weight:700}
 :root[data-theme="dark"] .lp-total{color:#f4f7ff}
 :root[data-theme="dark"] .lp-total span,:root[data-theme="dark"] .lp-total small i,:root[data-theme="dark"] .lp-total small u{color:#dbe6f5}
 :root[data-theme="dark"] .lp-total b,:root[data-theme="dark"] .lp-total small em{color:#fff}
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]) .lp-total{color:#f4f7ff}:root:not([data-theme="light"]) .lp-total span,:root:not([data-theme="light"]) .lp-total small i,:root:not([data-theme="light"]) .lp-total small u{color:#dbe6f5}:root:not([data-theme="light"]) .lp-total b,:root:not([data-theme="light"]) .lp-total small em{color:#fff}}
 
 /* 共占用/总流量紧凑版（截图实测修正）：去掉弹性列撑开的大分割，分项定宽靠右、两行同列，标签不换行 */
-.lp-total{display:flex;align-items:baseline;gap:6px;padding:7px 10px;overflow:visible}
-.lp-total span{white-space:nowrap;flex:none}
-.lp-total b{flex:none;text-align:left}
-.lp-total small{display:grid;grid-template-columns:26px 40px 9px 26px 40px;column-gap:2px;margin-left:auto;flex:none;font-size:11px}
-.lp-total small i{text-align:left;white-space:nowrap}
-.lp-total small em{text-align:right;white-space:nowrap;overflow:visible}
-.lp-total small u{text-align:center}
 
 /* 顶部页签压扁+方形不要椭圆+文字缩小 */
 #tabs{border-radius:9px;padding:3px;gap:4px;margin-bottom:-40px}
@@ -428,9 +396,6 @@ body.swiping .pane .card{backdrop-filter:none;-webkit-backdrop-filter:none;box-s
 .pane{padding-top:40px}
 .pane.scrollpane{padding-top:40px}
 /* 共占用/总流量再紧凑：整组居中靠拢，去掉总值与分项间的自动大间隔，列宽再收 */
-.lp-total{justify-content:center;gap:3px;padding:5px 7px}
-.lp-total b{font-size:13.5px}
-.lp-total small{margin-left:1px;grid-template-columns:22px 31px 6px 22px 31px;column-gap:1px;font-size:10px}
 /* 页签选中块逐渐流过去：独立滑块平移，不再按钮间跳变；页签再缩一点 */
 #tabs{position:relative}
 #tabInk{position:absolute;top:3px;bottom:3px;left:0;width:0;border-radius:6px;background:linear-gradient(145deg,#5ac8fa,#007aff);box-shadow:0 3px 10px rgba(0,122,255,.35),inset 0 1px 0 rgba(255,255,255,.5);transition:transform .36s cubic-bezier(.22,.9,.26,1),width .36s cubic-bezier(.22,.9,.26,1);z-index:0;pointer-events:none;will-change:transform}
@@ -466,18 +431,10 @@ body.swiping .pane .card{backdrop-filter:none;-webkit-backdrop-filter:none;box-s
 .tl-red i:nth-child(1){box-shadow:0 0 7px rgba(230,18,18,.75)}
 .tl-green i:nth-child(3){box-shadow:0 0 7px rgba(0,179,74,.75)}
 .tl-timer{flex:none;width:72px;text-align:right;font-size:11px;font-weight:600;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
-.serveaccess{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--muted);font-weight:600}
 .serveblock{margin-top:10px}.serveblock .access{margin:2px 0 4px}.serveblock h3{margin-top:8px}.serveblock .servechips{margin-top:6px}
 /* 共占用内存/总流量横平竖直：两行共用同一固定列宽（标签/总值/分项），
    标签左边缘、总值与分项数值右边缘、单位、SSH/接收与 TS/发送左边缘全部同列；
    两行同高、同一行高、垂直居中，不再因标签/数值长短不同而错位 */
-.lp-total{display:grid;grid-template-columns:60px 44px 124px;column-gap:4px;justify-content:center;align-items:center;height:30px;box-sizing:border-box;padding:0 7px;line-height:1;font-variant-numeric:tabular-nums}
-.lp-total span{font-size:12px;line-height:1;text-align:left;white-space:nowrap}
-.lp-total b{font-size:13px;line-height:1;text-align:right;white-space:nowrap}
-.lp-total small{display:grid;grid-template-columns:22px 34px 8px 22px 34px;column-gap:1px;align-items:center;margin-left:0;font-size:10px;line-height:1}
-.lp-total small i{text-align:left;white-space:nowrap;line-height:1}
-.lp-total small em{text-align:right;white-space:nowrap;line-height:1}
-.lp-total small u{text-align:center;line-height:1}
 /* 横屏适配：概览上下两卡自动变左右并排，不再上下挤压失效；其余页放宽宽度 */
 @media(orientation:landscape) and (max-height:560px){
  body{padding:2px 8px}
@@ -492,7 +449,6 @@ body.swiping .pane .card{backdrop-filter:none;-webkit-backdrop-filter:none;box-s
  .addr{margin-top:4px;padding:5px 9px}
  #tsMiniPeers{max-height:52px}
  .serveblock{margin-top:6px}.serveblock h3{margin-top:5px}
- .servechips span{min-height:22px}
 }
 
 /* 设置页 MD 风格：扁平 tonal 纸片、描边、无玻璃渐变；开关/按钮/输入框矩形化 */
@@ -608,10 +564,6 @@ body.swiping .pane{will-change:transform}
 #logBtn,#themeBtn{position:relative}
 #logBtn.auto-on::after,#themeBtn.auto-on::after{content:"";position:absolute;right:1px;top:1px;width:8px;height:8px;border-radius:50%;background:#34c759;border:1.5px solid var(--surface,#fff);pointer-events:none}
 /* 共占用/总流量/CPU 三行：标签左移贴边、分项(SSH/TS兆)右移贴边、中间总值居中完整显示长参数 */
-.lp-total{grid-template-columns:auto 1fr auto;justify-content:stretch;width:100%}
-.lp-total span{text-align:left}
-.lp-total b{text-align:center;overflow:visible}
-.lp-total small{margin-left:0;justify-self:end}
 .dlg.statglass{animation-duration:.16s;animation-timing-function:ease-out;contain:layout style}
 .lp-ring .ring-fg{transition-duration:.35s}.lp-bar{transition-duration:.3s}
 .lp-loading{min-height:440px;display:flex;align-items:center;justify-content:center}
@@ -623,10 +575,7 @@ body.swiping .pane{will-change:transform}
 #sshTraffic,#tsTraffic{width:108px!important;flex:none;transform:none!important}
 #sshTraffic{margin-left:auto;margin-right:-2px}
 #sshTraffic>div,#tsTraffic>div{grid-template-columns:14px 30px 64px!important}
-#sshRx,#sshTx,#tsRx,#tsTx{transform:none!important;text-align:right!important;justify-content:flex-end!important;font-variant-numeric:tabular-nums;letter-spacing:0}
 /* 共占用内存 M 与总流量对齐：三行标签/总值定宽列，总值右对齐，M/单位右边缘同列不随分项长短漂移 */
-.lp-total{grid-template-columns:64px 72px 1fr}
-.lp-total b{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 /* 设备刷新红绿灯占刷新按钮位置：同宽高居中，刷新时按钮隐藏、灯顶替，跳满一轮且真实返回才恢复 */
 #peersTl{display:none;visibility:visible;width:80px;height:34px;margin-right:0;justify-content:center}
 #peersTl.on{display:inline-flex}
@@ -680,7 +629,6 @@ body{background:var(--md-bg)!important}
 :root[data-theme="dark"] #swEnabledHome{color:#eda34e}
 :root[data-theme="dark"] #swTs{color:#8ab4f8}
 :root[data-theme="dark"] #swEnabledHome.on,:root[data-theme="dark"] #swTs.on{color:#fff}
-.sysinfo>div{background:var(--md-tonal)!important;border-color:var(--md-outline)!important;color:var(--text)}
 .dlg{color:var(--text)}
 #peersRefresh{width:64px!important;height:28px!important;font-size:12.5px;background:#ceead6!important;color:#137333!important;border:1px solid #a8dab5!important}
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]) #peersRefresh{background:#1e3a2a!important;color:#a8dab5!important;border-color:#2f5d43!important}}
@@ -703,60 +651,371 @@ body{background:var(--md-bg)!important}
 :root[data-theme="dark"] .chip-ssh{color:#a8dab5!important;background:#1e3a2a!important;border-color:#2f5d43!important}
 :root[data-theme="dark"] .chip-ts{color:#8ab4f8!important;background:#243a56!important;border-color:#35507a!important}
 :root[data-theme="dark"] .card[data-pane=overview] .iconbtn{background:#1e3a2a!important;border-color:#2f5d43!important}
+
+/* 合并卡：SSH+TS 一张卡，图标并排，同类信息成行 */
+.card.merged .merged-head{gap:8px}
+.card.merged .merged-head h1{font-size:17px}
+.card.merged .merged-head .sub{font-size:10.5px;white-space:nowrap}
+.card.merged .merged-traffic{display:grid;grid-template-columns:auto 1fr auto 1fr;align-items:center;gap:6px;padding:2px 0}
+.card.merged .mt-lab{font-size:11px;color:var(--muted);font-weight:600;white-space:nowrap}
+.card.merged .stats{margin-top:4px}
+/* 合并卡一屏压紧：内容全在卡内，取消两卡时代的 space-between/flex 撑高，防溢出盖住邻页 */
+.card.merged{justify-content:flex-start!important;overflow:hidden;padding:8px 12px}
+.card.merged>.tsmini,.card.merged>.tsdev,.card.merged>#tsExtra{flex:none!important;justify-content:flex-start!important;margin-top:4px;padding-top:4px}
+.card.merged .head .chip{width:40px;height:40px;transform:none!important}
+.card.merged .merged-head>div:nth-child(2),.card.merged .merged-head>div:nth-child(4){transform:none!important;min-width:0}
+.card.merged .stats{margin-top:2px}
+.card.merged .stat b{font-size:14px;min-height:17px}
+.card.merged .stat span{font-size:10.5px}
+.card.merged .merged-traffic{padding:0}
+.card.merged #sshTraffic,.card.merged #tsTraffic{height:34px!important;grid-template-rows:17px 17px!important}
+.card.merged #sshTraffic>div,.card.merged #tsTraffic>div{height:17px}
+.card.merged .addr{margin-top:4px;padding:4px 9px;font-size:12.5px}
+.card.merged .sysinfo{padding:0!important;margin-top:4px}
+.card.merged .sysinfo>div{padding:4px 10px!important}
+.card.merged .tsfoot{margin-top:2px}
+.card.merged .tsdev{padding:4px 10px!important}
+.card.merged .minip{padding:2px 0}
+.card.merged .serveblock{margin-top:0}
+.card.merged .serveblock .access{margin:0 0 2px}
+.card.merged .serveblock h3{margin:2px 0}
+.card.merged .servechips{gap:4px;margin:2px 0 0}
+.card.merged .servechips span{min-height:22px;padding:2px 6px}
+/* 滑动防串字：每页实底，邻页只在滑动时露出，静止只显示当前页 */
+.pane{background:var(--md-bg)}
+.pane.pane-hidden{display:none!important}
+/* 顶部防遮挡：副标题截断不溢出，右上三钮缩小且不位移，文字区可收缩 */
+.card.merged .merged-head{gap:5px}
+.card.merged .head .chip{width:36px;height:36px;flex:none}
+.card.merged .merged-head>div:nth-child(2){flex:0 1 78px;min-width:0;overflow:hidden}
+.card.merged .merged-head>div:nth-child(4){flex:0 1 66px;min-width:0;overflow:hidden}
+.card.merged .merged-head h1{white-space:nowrap;overflow:hidden}
+.card.merged .merged-head .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card.merged .merged-head .spacer{flex:1 1 2px;min-width:2px}
+.card.merged .merged-head .iconbtn{width:30px;height:30px;flex:none;font-size:14px;transform:none!important;border-radius:10px}
+/* 下方留白显示长按统计：同类成行 SSH|TS 对照，填满剩余高度，超出内部滚动不裁切 */
+.card.merged .homestats{margin-top:6px;padding-top:5px;border-top:1px solid var(--line)}
+.card.merged .homestats::-webkit-scrollbar{display:none}
+.hs-ring .rb{fill:none;stroke:var(--line);stroke-width:7}
+.hs-ring .rf{fill:none;stroke-width:7;stroke-linecap:round}
+/* 统计区下方布局优化：同类成行、统一间距6px、一屏看完 */
+.card.merged .homestats{margin-top:5px;padding-top:5px}
+.card.merged .hs-cols{gap:6px}
+.card.merged .hs-col{padding:6px 8px;border-radius:11px}
+.card.merged .hs-col h4{margin:0 0 2px;font-size:11.5px}
+.card.merged .hs-ring{width:46px;height:46px}
+.card.merged .hs-ring svg{width:46px;height:46px}
+.card.merged .hs-ring b{font-size:12px}
+.card.merged .hs-rows{margin-top:4px;font-size:10px;line-height:1.45}
+.card.merged .hs-reasons{margin-top:5px;padding:4px 8px;background:var(--md-tonal,#eef1f6);border:1px solid var(--line);border-radius:11px;font-size:10px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card.merged .sysinfo{display:grid!important;grid-template-columns:1fr 1fr;gap:6px!important;margin-top:6px;padding:0!important}
+.card.merged .sysinfo>div{padding:5px 9px!important;border-radius:11px!important}
+.card.merged>.tsmini,.card.merged>.tsdev,.card.merged>#tsExtra{margin-top:6px;padding-top:6px;border-top:1px solid var(--line)}
+.card.merged .access{margin:0;font-size:11.5px}
+.card.merged .tsfoot{margin-top:3px;font-size:11px;gap:6px}
+.card.merged .tsmini h3{margin:0 0 3px;font-size:11.5px}
+.card.merged .tsdev{padding:6px 9px!important;background:var(--md-tonal,#eef1f6);border:1px solid var(--line);border-radius:11px}
+.card.merged .minip{padding:1.5px 0;font-size:12px;gap:6px}
+.card.merged .serveblock .access{margin:0 0 3px}
+.card.merged .serveblock h3{margin:0 0 3px}
+.card.merged .servechips{gap:4px;margin:0}
+.card.merged .servechips span{min-height:20px;padding:1px 6px;border-radius:8px}
+/* TS组整体右移+全名 */
+.card.merged .merged-head #tsIcon{margin-left:auto}
+.card.merged .merged-head>div:nth-child(4){flex:0 1 96px}
+.card.merged .merged-head>div:nth-child(4) h1{font-size:16px;overflow:visible}
+.card.merged .merged-head .spacer{flex:0 0 2px}
+/* 红标记移动：SSH组右移、Tailscale组再靠右、节点名右移不截断 */
+.card.merged .merged-head{padding-left:12px;padding-right:0;gap:6px}
+.card.merged .merged-head #sshIcon{margin-left:8px}
+.card.merged .merged-head>div:nth-child(2){flex:0 1 96px}
+.card.merged .merged-head>div:nth-child(4){flex:0 1 84px}
+.card.merged .merged-head>div:nth-child(4) h1{font-size:15.5px}
+/* 红框移动：在线设备移至尾网状态下方空位，TS图标与标题组右移 */
+.card.merged #peersStat{grid-column:3}
+.card.merged .merged-head #tsIcon{transform:translateX(12px)}
+.card.merged .merged-head>div:nth-child(4){transform:translateX(12px)!important}
+.card.merged .merged-head{margin-right:-6px}
+.card.merged .merged-head .iconbtn{margin-right:0}
+/* 顶部左右半区：SSH左半、Tailscale右半，不越中心线 */
+.card.merged .topgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.card.merged .half{min-width:0;overflow:hidden}
+.card.merged .half-head{padding:0!important;margin:0!important;gap:5px}
+.card.merged .half-head #sshIcon,.card.merged .half-head #tsIcon{margin:0!important;transform:none!important;width:34px;height:34px}
+.card.merged .half-title{flex:0 1 auto;min-width:0;overflow:hidden;transform:none!important}
+.card.merged .half-title h1{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card.merged .half-ts .half-title h1{font-size:14px}
+.card.merged .half-head .spacer{flex:1 1 auto}
+.card.merged .half-head .iconbtn{width:28px;height:28px;flex:none;margin:0;font-size:13px}
+.card.merged .half-stats{grid-template-columns:1fr 1fr!important;gap:4px;margin-top:8px}
+.card.merged .half-stats-host{grid-template-columns:.72fr 1.28fr!important}
+.card.merged .half-stats #peersStat{grid-column:auto}
+.card.merged .half-stats .stat:last-child{grid-column:auto;text-align:center;padding-right:0}
+.card.merged .half-stats .stat:last-child span{text-align:center}
+/* 顶部左对齐：已连接与在线设备左对齐；SSH运行中/端口/当前设备整体左移 */
+.card.merged .half-ts .half-stats .stat:first-child,.card.merged .half-ssh .half-stats .stat{text-align:left;padding-left:2px}
+.card.merged .half-ts .half-stats .stat:first-child b,.card.merged .half-ssh .half-stats .stat b{justify-content:flex-start}
+.card.merged .half-ts .half-stats .stat:first-child>span,.card.merged .half-ssh .half-stats .stat>span{text-align:left}
+/* 红绿灯在原最近登录/节点名位置：无背景不挡图标，长按看对应日志；月亮在最右上角；谁来的在运行中/已连接下方一行截断 */
+.card.merged .iconwrap{position:relative;flex:none;width:34px;height:34px}
+.card.merged .tlstat{display:flex;align-items:center;min-height:31px}
+.card.merged .half-ts .tlstat{justify-content:center}
+.card.merged .tl-stat{position:relative;display:inline-flex;gap:6px;padding:0;background:none;border:none;box-shadow:none;cursor:pointer;touch-action:none}
+.card.merged .tl-stat::after{content:"";position:absolute;inset:-10px -8px}
+/* 在线设备去掉旧右移，与上方红绿灯/已连接左对齐 */
+.card.merged #peersStat{transform:none}
+.card.merged .half-stats .stat:first-child{padding-left:0}
+.card.merged .tl-stat i{width:10px;height:10px;box-shadow:none}
+.card.merged .half-stats .stat{min-width:0}
+.card.merged .half-stats .stat>span.who{overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.card.merged .half-stats .stat>span.who.on{color:var(--text);font-weight:600}
+
+/* 本批：数字行/停启因左右各半/设备行紧凑/Serve弱化+认证失败 */
+.card.merged .hs-num{display:flex;justify-content:space-between;margin-top:4px;font-size:10px;color:var(--muted)}
+.card.merged .hs-num b{color:var(--text);font-weight:600;font-variant-numeric:tabular-nums}
+.card.merged .hs-cause{margin-top:5px;padding-top:4px;border-top:1px solid var(--line);font-size:10px;line-height:1.45;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tsMiniPeers .minip{grid-template-columns:10px minmax(0,auto) auto auto;justify-content:start;column-gap:6px}
+#tsMiniPeers .minip .mi{text-align:left}
+.card.merged .servewho{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card.merged .servewho b{color:var(--text);font-weight:600}
+.card.merged .authfail{margin-top:5px;padding-top:5px;border-top:1px solid var(--line);font-size:11px;color:var(--muted)}
+.card.merged .authfail .af-head{display:flex;justify-content:space-between}
+.card.merged .authfail b{color:var(--text);font-weight:600}
+.card.merged .authfail .af-r{margin-top:2px;font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 本批：统计区平时一行紧凑条、长按弹精简统计；圆环缩小不挤字；删重复Serve行后认证区贴齐 */
+.card.merged .homestats{margin-top:6px;padding:0;border-top:none}
+.lp-dual .lp-visual{width:84px}
+.lp-dual .lp-ring,.lp-dual .lp-ring svg{width:56px;height:56px}
+.lp-dual .lp-ring-num{font-size:13px;letter-spacing:-.2px}
+.lp-dual .lp-ring-num small{font-size:8.5px}
+.lp-dual .lp-bars{height:34px;padding-top:6px}
+.card.merged .authfail{margin-top:0;padding-top:0;border-top:none}
+/* 认证信息：套通用转发「工作正常」状态卡风格（脉冲点+大标题+副标题+右侧大数字+分隔线下明细行） */
+.card.merged .authfail{background:var(--surface2,var(--md-tonal,#eef1f6));border:1px solid var(--line);border-radius:18px;padding:10px 12px 9px}
+.card.merged .af-top{display:flex;align-items:center;gap:12px}
+.card.merged .af-pulse{width:14px;height:14px;border-radius:50%;background:#c7c7cc;flex:none;box-shadow:0 0 0 5px rgba(52,199,89,0);transition:.3s}
+.card.merged .af-pulse.on{background:var(--green);box-shadow:0 0 0 5px rgba(52,199,89,.16)}
+.card.merged .af-pulse.bad{background:var(--red);box-shadow:0 0 0 5px rgba(255,59,48,.16)}
+.card.merged .af-main{flex:1;min-width:0}
+.card.merged .af-title{font-size:15.5px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card.merged .af-sub{color:var(--muted);font-size:12px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card.merged .af-big{flex:none;font-size:22px;font-weight:700;line-height:1;color:var(--text);font-variant-numeric:tabular-nums;text-align:right}
+.card.merged .af-big small{display:block;font-size:10.5px;font-weight:500;color:var(--muted);margin-top:3px}
+.card.merged .authfail .af-rows{margin-top:8px;padding-top:7px;border-top:1px solid var(--line)}
+.card.merged .authfail .af-r{margin-top:0;font-size:11.5px;line-height:1.55;color:var(--muted)}
+.card.merged .authfail .af-r b{color:var(--text);font-weight:600}
+.card.merged .authfail .af-lh{font-weight:600;color:var(--text);font-size:11px}
+
+/* 统计直接显示在功能区：套长按弹窗 statglass 玻璃风格排版，不再弹窗/长按；圆环56px小环不挤字 */
+.card.merged{overflow-y:auto;scrollbar-width:none}
+.card.merged::-webkit-scrollbar{display:none}
+.card.merged .homestats{margin-top:6px;padding:10px 12px 9px;border-radius:18px;border:1px solid rgba(255,255,255,.32);background-image:linear-gradient(165deg,rgba(186,225,255,.84),rgba(224,242,255,.68) 45%,rgba(255,240,224,.64));box-shadow:inset 0 1px 0 rgba(255,255,255,.6)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) .card.merged .homestats{background-image:linear-gradient(165deg,rgba(30,52,84,.90),rgba(24,34,52,.86) 55%,rgba(52,40,30,.84));border-color:rgba(255,255,255,.18)}}
+:root[data-theme="dark"] .card.merged .homestats{background-image:linear-gradient(165deg,rgba(30,52,84,.90),rgba(24,34,52,.86) 55%,rgba(52,40,30,.84));border-color:rgba(255,255,255,.18)}
+.homestats .lp-dual .lp-visual{width:84px}
+.homestats .lp-dual .lp-ring,.homestats .lp-dual .lp-ring svg{width:56px;height:56px}
+.homestats .lp-dual .lp-ring-num{font-size:13px;letter-spacing:-.2px}
+.homestats .lp-dual .lp-ring-num small{font-size:8.5px}
+.homestats .lp-dual .lp-bars{height:34px;padding-top:6px}
+.homestats .lp-loading{padding:10px 4px}
+
+/* 统计内联收紧：左列字体缩小、右视觉区固定宽，柱状/标签不被挤出 */
+.homestats{overflow:hidden;box-sizing:border-box}
+.homestats .lp-sec-title{font-size:12px;margin:0 0 1px}
+.homestats .lp-dual .lp-wrap{gap:8px;min-width:0}
+.homestats .lp-list{flex:1 1 auto;min-width:0}
+.homestats .lp-dual .lp-row{padding:2px 0;font-size:11.5px;gap:6px;min-width:0}
+.homestats .lp-dual .lp-row span{flex:none}
+.homestats .lp-dual .lp-row b{font-size:12px;min-width:0;word-break:normal;overflow-wrap:anywhere;line-height:1.25}
+.homestats .lp-dual .lp-visual{flex:0 0 96px;width:96px;min-width:0;overflow:hidden}
+.homestats .lp-dual .lp-bars{gap:3px;padding:5px 2px 0;box-sizing:border-box;width:100%}
+.homestats .lp-dual .lp-bar{width:min(16px,86%)}
+.homestats .lp-dual .lp-bar-labels{gap:3px;padding:3px 2px 0;box-sizing:border-box;width:100%}
+.homestats .lp-dual .lp-bar-labels span{flex:1 1 0;font-size:9px;line-height:1.2;letter-spacing:-.5px;font-weight:600;color:var(--text);opacity:.72;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.homestats .lp-row b:has(#hsSshRxRate){white-space:nowrap;overflow-wrap:normal}
+/* MD 风格配色：随面板日间/夜间主题变量走 */
+:root{--md-success:#1e8e3e;--md-error:#d93025;--md-warning:#e8710a;--md-tertiary:#9334e6;--md-neutral:#80868b;--md-on-variant:#49454f}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--md-success:#81c995;--md-error:#f28b82;--md-warning:#fdd663;--md-tertiary:#d7aefb;--md-neutral:#9aa0a6;--md-on-variant:#cac4d0}}
+:root[data-theme="dark"]{--md-success:#81c995;--md-error:#f28b82;--md-warning:#fdd663;--md-tertiary:#d7aefb;--md-neutral:#9aa0a6;--md-on-variant:#cac4d0}
+.card.merged .homestats{background:var(--md-tonal);background-image:none;border:1px solid var(--md-outline);box-shadow:none;color:var(--text)}
+.homestats .lp-dual .lp-bar-labels span{color:var(--md-on-variant);opacity:1}
+.homestats .lp-row span,.homestats .lp-ring-num small{color:var(--md-on-variant)}
+
+/* 本批：柱状Serve改接入；下方留白收紧；功能卡底色跟图标主题色(SSH绿/TS蓝)走不用灰底 */
+.card.merged{padding-bottom:4px;margin-bottom:2px;background:linear-gradient(120deg,color-mix(in srgb,#34a853 10%,var(--md-surface)),color-mix(in srgb,#1a73e8 10%,var(--md-surface)))}
+.card.merged .homestats,.card.merged .sysinfo>div,.card.merged .tsdev,.card.merged .authfail{background:linear-gradient(120deg,color-mix(in srgb,#34a853 13%,var(--md-surface)),color-mix(in srgb,#1a73e8 13%,var(--md-surface)))!important;border-color:color-mix(in srgb,#1a73e8 26%,var(--md-outline))}
+.card.merged>.tsmini,.card.merged>.tsdev,.card.merged>#tsExtra{margin-top:4px;padding-top:4px}
+.card.merged .authfail{padding:8px 12px 7px}
+.card.merged .authfail .af-rows{margin-top:6px;padding-top:5px}
+.card.merged .authfail .af-r{line-height:1.45}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) .card.merged{background:linear-gradient(120deg,color-mix(in srgb,#81c995 12%,var(--md-surface)),color-mix(in srgb,#8ab4f8 12%,var(--md-surface)))}:root:not([data-theme="light"]) .card.merged .homestats,:root:not([data-theme="light"]) .card.merged .sysinfo>div,:root:not([data-theme="light"]) .card.merged .tsdev,:root:not([data-theme="light"]) .card.merged .authfail{background:linear-gradient(120deg,color-mix(in srgb,#81c995 15%,var(--md-surface)),color-mix(in srgb,#8ab4f8 15%,var(--md-surface)))!important;border-color:color-mix(in srgb,#8ab4f8 30%,var(--md-outline))}}
+:root[data-theme="dark"] .card.merged{background:linear-gradient(120deg,color-mix(in srgb,#81c995 12%,var(--md-surface)),color-mix(in srgb,#8ab4f8 12%,var(--md-surface)))}
+:root[data-theme="dark"] .card.merged .homestats,:root[data-theme="dark"] .card.merged .sysinfo>div,:root[data-theme="dark"] .card.merged .tsdev,:root[data-theme="dark"] .card.merged .authfail{background:linear-gradient(120deg,color-mix(in srgb,#81c995 15%,var(--md-surface)),color-mix(in srgb,#8ab4f8 15%,var(--md-surface)))!important;border-color:color-mix(in srgb,#8ab4f8 30%,var(--md-outline))}
+/* 上方SSH/TS各套下方同款卡片框：中间隔开，底色跟各自图标同色系(SSH绿/TS蓝)不用灰底 */
+.card.merged .topgrid{gap:8px}
+.card.merged .half{border-radius:18px;padding:8px 10px 7px;box-sizing:border-box}
+.card.merged .half-ssh{background:color-mix(in srgb,#34a853 13%,var(--md-surface));border:1px solid color-mix(in srgb,#34a853 30%,var(--md-outline))}
+.card.merged .half-ts{background:color-mix(in srgb,#1a73e8 13%,var(--md-surface));border:1px solid color-mix(in srgb,#1a73e8 30%,var(--md-outline))}
+.card.merged .half .half-stats{margin-top:6px}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) .card.merged .half-ssh{background:color-mix(in srgb,#81c995 15%,var(--md-surface));border-color:color-mix(in srgb,#81c995 34%,var(--md-outline))}:root:not([data-theme="light"]) .card.merged .half-ts{background:color-mix(in srgb,#8ab4f8 15%,var(--md-surface));border-color:color-mix(in srgb,#8ab4f8 34%,var(--md-outline))}}
+:root[data-theme="dark"] .card.merged .half-ssh{background:color-mix(in srgb,#81c995 15%,var(--md-surface));border-color:color-mix(in srgb,#81c995 34%,var(--md-outline))}
+:root[data-theme="dark"] .card.merged .half-ts{background:color-mix(in srgb,#8ab4f8 15%,var(--md-surface));border-color:color-mix(in srgb,#8ab4f8 34%,var(--md-outline))}
+/* 设备类型与认证区左右并排等高：左SSH认证绿、右TS设备蓝，各占一半 */
+.card.merged .dev-auth-row{display:flex;gap:8px;align-items:stretch;margin-top:4px}
+.card.merged .dev-auth-row>.tsdev,.card.merged .dev-auth-row>#tsExtra{flex:1 1 0;min-width:0;margin-top:0!important;padding-top:0;border-top:none;display:flex;flex-direction:column}
+.card.merged .dev-auth-row>.tsdev{order:2;border-radius:18px;padding:8px 10px 7px!important;overflow:hidden;background:color-mix(in srgb,#1a73e8 13%,var(--md-surface))!important;border:1px solid color-mix(in srgb,#1a73e8 30%,var(--md-outline))}
+.card.merged .dev-auth-row>#tsExtra{order:1}
+.card.merged .dev-auth-row .serveblock{flex:1;display:flex;margin-top:0}
+.card.merged .dev-auth-row .authfail{flex:1;min-width:0;background:color-mix(in srgb,#34a853 13%,var(--md-surface))!important;border-color:color-mix(in srgb,#34a853 30%,var(--md-outline))}
+.card.merged .dev-auth-row .af-top{gap:8px}
+.card.merged .dev-auth-row .af-title{font-size:14.5px}
+.card.merged .dev-auth-row .af-big{font-size:19px}
+.card.merged .dev-auth-row .authfail .af-r{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card.merged .dev-auth-row .tsdev h3{font-size:11.5px;gap:6px}
+.card.merged .dev-auth-row .tsdev h3 b{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right}
+.card.merged .dev-auth-row #tsMiniPeers{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none}
+.card.merged .dev-auth-row #tsMiniPeers::-webkit-scrollbar{display:none}
+.card.merged .dev-auth-row #tsMiniPeers .minip{display:grid;grid-template-columns:8px minmax(0,1fr) auto;column-gap:5px;row-gap:0;justify-content:stretch;padding:2.5px 0}
+.card.merged .dev-auth-row #tsMiniPeers .minip .mi{grid-column:2;font-size:10.5px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card.merged .dev-auth-row #tsMiniPeers .minip .mc{grid-row:1;padding:1px 5px}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) .card.merged .dev-auth-row>.tsdev{background:color-mix(in srgb,#8ab4f8 15%,var(--md-surface))!important;border-color:color-mix(in srgb,#8ab4f8 34%,var(--md-outline))}:root:not([data-theme="light"]) .card.merged .dev-auth-row .authfail{background:color-mix(in srgb,#81c995 15%,var(--md-surface))!important;border-color:color-mix(in srgb,#81c995 34%,var(--md-outline))}}
+:root[data-theme="dark"] .card.merged .dev-auth-row>.tsdev{background:color-mix(in srgb,#8ab4f8 15%,var(--md-surface))!important;border-color:color-mix(in srgb,#8ab4f8 34%,var(--md-outline))}
+:root[data-theme="dark"] .card.merged .dev-auth-row .authfail{background:color-mix(in srgb,#81c995 15%,var(--md-surface))!important;border-color:color-mix(in srgb,#81c995 34%,var(--md-outline))}
+/* 恢复 MD tonal 背景：不要绿蓝彩色渐变底 */
+.card.merged{background:var(--md-surface);background-image:none;border:1px solid var(--md-outline)}
+.card.merged .homestats,.card.merged .sysinfo>div,.card.merged .tsdev,.card.merged .authfail,.card.merged .half-ssh,.card.merged .half-ts,.card.merged .dev-auth-row>.tsdev,.card.merged .dev-auth-row .authfail{background:var(--md-tonal)!important;background-image:none!important;border:1px solid var(--md-outline)!important;box-shadow:none}
+/* 认证点成功率圆环弹、设备类型点在线率圆环弹；图标弹窗原样 */
+.homestats .lp-ring[data-ring]{cursor:pointer}
+.dlg .authfail,.dlg .tsdev{background:var(--md-tonal);border:1px solid var(--md-outline);border-radius:18px;padding:10px 12px 9px;box-shadow:none}
+.dlg .af-top{display:flex;align-items:center;gap:10px}
+.dlg .af-pulse{width:14px;height:14px;border-radius:50%;background:#c7c7cc;flex:none;transition:.3s}
+.dlg .af-pulse.on{background:var(--green);box-shadow:0 0 0 5px rgba(52,199,89,.16)}
+.dlg .af-pulse.bad{background:var(--red);box-shadow:0 0 0 5px rgba(255,59,48,.16)}
+.dlg .af-main{flex:1;min-width:0}
+.dlg .af-title{font-size:15px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dlg .af-sub{color:var(--muted);font-size:11.5px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dlg .af-big{flex:none;font-size:20px;font-weight:700;line-height:1;color:var(--text);text-align:right}
+.dlg .af-big small{display:block;font-size:10px;font-weight:500;color:var(--muted);margin-top:3px}
+.dlg .authfail .af-rows{margin-top:7px;padding-top:6px;border-top:1px solid var(--line)}
+.dlg .authfail .af-r{font-size:11px;line-height:1.5;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dlg .authfail .af-lh{font-weight:600;color:var(--text)}
+.dlg .tsdev h3{font-size:12px;color:var(--muted);display:flex;justify-content:space-between;gap:6px;margin:0 0 4px}
+.dlg .tsdev h3 b{color:var(--text);min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right}
+.dlg #tsMiniPeers{max-height:46vh;overflow-y:auto;scrollbar-width:none}
+.dlg #tsMiniPeers::-webkit-scrollbar{display:none}
+.dlg #tsMiniPeers .minip{display:grid;grid-template-columns:8px minmax(0,1fr) auto;column-gap:5px;padding:2.5px 0;font-size:12px}
+.dlg #tsMiniPeers .minip .mi{grid-column:2;font-size:10.5px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dlg #tsMiniPeers .minip .mc{grid-row:1;padding:1px 5px}
+/* CPU 详情直接显示在统计下方：不要按钮/点击弹窗，内容同原弹窗 */
+.card.merged .cpudetail{margin-top:6px}
+.cpudetail .lp-loading{min-height:0}
+
+/* 设备类型弹窗对齐：单行四列(点/名+系统/IP/直连中继徽标)，徽标定宽不竖排，各行等高 */
+.dlg #tsMiniPeers .minip{display:grid;grid-template-columns:8px minmax(0,1fr) auto 46px;align-items:center;column-gap:7px;min-height:30px;padding:4px 2px;font-size:12.5px;border-bottom:1px solid var(--line)}
+.dlg #tsMiniPeers .minip:last-child{border-bottom:none}
+.dlg #tsMiniPeers .minip .dot{margin:0;justify-self:center}
+.dlg #tsMiniPeers .minip .mn{grid-column:2;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.3}
+.dlg #tsMiniPeers .minip .mt{font-size:11px}
+.dlg #tsMiniPeers .minip .mi{grid-column:3;grid-row:1;font-size:11.5px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.dlg #tsMiniPeers .minip .mc{grid-column:4;grid-row:1;width:46px;box-sizing:border-box;text-align:center;white-space:nowrap;padding:2px 0;font-size:11.5px;line-height:1.35;border-radius:8px}
+/* 上方功能区拉大 + 整页填满：统计/CPU 区弹性伸展，行距均匀分布不留大片空白 */
+.card.merged .half{padding:12px 12px 10px}
+.card.merged .half-head #sshIcon,.card.merged .half-head #tsIcon{width:40px;height:40px}
+.card.merged .half-title h1{font-size:16.5px}
+.card.merged .half-ts .half-title h1{font-size:15.5px}
+.card.merged .half-stats{margin-top:10px}
+.card.merged .half-stats .stat b{font-size:15.5px;min-height:20px}
+.card.merged .half-stats .stat>span{font-size:11.5px}
+.card.merged #homeStats{flex:1.25 1 0;min-height:0;display:flex;flex-direction:column}
+.card.merged #cpuDetail{flex:1 1 0;min-height:0;display:flex;flex-direction:column}
+.card.merged .homestats .lp-dual{flex:1;min-height:0;display:flex;flex-direction:column}
+.card.merged .homestats .lp-sec{flex:1;min-height:0;display:flex;flex-direction:column}
+.card.merged .homestats .lp-wrap{flex:1;min-height:0}
+.card.merged .homestats .lp-list{justify-content:space-evenly}
+.card.merged .homestats .lp-visual{justify-content:space-evenly}
+.card.merged .homestats .lp-dual .lp-row{padding:3px 0;font-size:12px}
+.card.merged .homestats .lp-dual .lp-row b{font-size:12.5px}
+.card.merged .homestats .lp-dual .lp-bars{height:44px}
+
+/* 挤压修复(截屏实测):行数增多后弹性区高度不够致SSH末行与TS标题、CPU底部叠字;收紧行高+内容最小高,超出整卡滚动不重叠 */
+.card.merged .half{padding:9px 11px 8px}
+.card.merged .half-head #sshIcon,.card.merged .half-head #tsIcon{width:36px;height:36px}
+.card.merged .half-stats{margin-top:6px}
+.card.merged .half-stats .stat b{font-size:14.5px;min-height:18px}
+.card.merged #homeStats{flex:1.3 1 auto;min-height:min-content}
+.card.merged #cpuDetail{flex:1 1 auto;min-height:min-content}
+.card.merged .homestats{padding:8px 11px 7px}
+.card.merged .homestats .lp-sec{flex:1 1 auto;min-height:min-content}
+.card.merged .homestats .lp-sec+.lp-sec{margin-top:5px;padding-top:5px}
+.card.merged .homestats .lp-wrap{flex:1 1 auto;min-height:min-content}
+.card.merged .homestats .lp-list{justify-content:space-evenly;min-height:min-content}
+.card.merged .homestats .lp-dual .lp-row{padding:1.6px 0;font-size:11.5px;line-height:1.25;flex:none}
+.card.merged .homestats .lp-dual .lp-row b{font-size:12px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card.merged .homestats .lp-dual .lp-visual{flex-basis:92px;width:92px;justify-content:space-evenly}
+.card.merged .homestats .lp-dual .lp-ring,.card.merged .homestats .lp-dual .lp-ring svg{width:50px;height:50px}
+.card.merged .homestats .lp-dual .lp-bars{height:36px}
+.card.merged .cpudetail .lp-hint,.card.merged .homestats .lp-hint{font-size:10px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none}
+
+/* 功能卡片真合并成一个:去掉各内卡底色/边框/圆角(非背景板假装),上方SSH|TS竖线隔开,下方统计/CPU横线隔开 */
+.card.merged{padding:10px 12px 8px}
+.card.merged .topgrid{gap:0}
+.card.merged .half{background:none!important;background-image:none!important;border:none!important;border-radius:0!important;box-shadow:none!important;padding:2px 11px 9px}
+.card.merged .half-ssh{padding-left:2px;border-right:1px solid var(--md-outline)!important}
+.card.merged .half-ts{padding-right:2px}
+.card.merged .homestats{background:none!important;background-image:none!important;border:none!important;border-top:1px solid var(--md-outline)!important;border-radius:0!important;box-shadow:none!important;margin-top:0;padding:8px 2px 7px}
+.card.merged #cpuDetail{margin-top:0}
+
+/* 顶角圆角修复:合并卡同时是概览首/末卡,last-child的0 0 26 26盖掉顶角;整卡四角26 */
+.pane[data-pane-wrap="overview"]>.card.merged{border-radius:26px!important}
+.cpudetail .lp-ring{cursor:pointer}
+.coregrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 14px}
+.corerow{display:grid;grid-template-columns:27px minmax(0,1fr) 34px 56px;align-items:center;gap:5px;font-size:11.5px;padding:2.5px 0;min-width:0}
+.corerow>span:first-child{white-space:nowrap}
+.corerow .cb{height:6px;min-width:0;border-radius:3px;background:var(--line);overflow:hidden}
+.corerow .cb i{display:block;height:100%;border-radius:3px;background:var(--md-primary,#1a73e8)}
+.corerow b,.corerow .cfreq{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.corerow .cfreq{color:var(--muted)}
+.procrow{display:grid;grid-template-columns:1fr 80px 48px;align-items:baseline;gap:8px;padding:4.5px 0;border-bottom:1px solid color-mix(in srgb,var(--muted) 14%,transparent);font-size:13px}
+.procrow:last-child{border-bottom:none}
+.procrow .pname{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.procrow .ppid{color:var(--muted);font-size:11.5px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.procrow b{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.homestats .lp-dual .lp-ring-num{font-size:11.5px}.homestats .lp-dual .lp-ring-num small{font-size:8px}
+body{padding-left:5px;padding-right:5px}.card.merged{padding-left:7px;padding-right:7px}
+/* 日志弹窗左右留白收窄:遮罩+弹窗+日志框三层内边距一起收 */
+.mask.logglass{padding-left:6px;padding-right:6px}.dlg.logglass{padding:10px 7px}.dlg.logglass .loglist{padding:6px 7px}
+.mask.narrowdlg{padding-left:6px;padding-right:6px}.dlg.narrowdlg{padding:10px 7px}.dlg.narrowdlg .authfail,.dlg.narrowdlg .tsdev{padding-left:8px;padding-right:8px}
 </style></head><body>
 <div class="wrap">
  <div class="tabs" id="tabs"><i id="tabInk"></i>
   <button data-tab="overview" class="on">Overview</button><button data-tab="devices">Device</button>
   <button data-tab="taildrop">Files</button><button data-tab="settings">Settings</button>
  </div>
- <div class="card" data-pane="overview" style="--accent:var(--teal)">
-  <div class="head"><div class="chip chip-ssh">&gt;_</div>
-   <div><h1>SSH</h1><div class="sub" id="subLine">r**t 登录</div></div>
-   <div class="spacer"></div>
-   <button class="iconbtn" id="keysBtn" title="钥匙：SSH 公钥 / TS 登录">🔑</button>
-   <button class="iconbtn" id="logBtn" title="日志 · 长按开关自动清理">📋</button>
-   <button class="iconbtn" id="themeBtn" title="夜间 · 长按开关跟随系统">🌙</button>
+ <div class="card merged" data-pane="overview" style="--accent:var(--teal)">
+  <div class="topgrid">
+   <section class="half half-ssh">
+    <div class="head merged-head half-head"><div class="iconwrap"><div class="chip chip-ssh" id="sshIcon" style="cursor:pointer">&gt;_</div></div><div class="half-title"><h1>SSH</h1><div class="sub" id="subLine">r**t 登录</div></div></div>
+    <div class="stats half-stats"><div class="stat"><b id="stRun">--</b><span class="who" id="sshAccess">未接入</span></div><div class="stat"><b id="stPort">--</b><span>SSH 端口</span></div></div>
+    <div class="stats half-stats"><div class="stat"><b id="sshConnCnt">--</b><span>当前连接</span></div><div class="stat tlstat"><span class="tl tl-stat tl-yellow" id="sshTl"><i></i><i></i><i></i></span></div></div>
+   </section>
+   <section class="half half-ts">
+    <div class="head merged-head half-head"><div class="iconwrap"><div class="chip chip-ts" id="tsIcon" style="cursor:pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="5" r="2.4" fill="currentColor" stroke="none"/><circle cx="5" cy="19" r="2.4" fill="currentColor" stroke="none"/><circle cx="19" cy="19" r="2.4" fill="currentColor" stroke="none"/><path d="M10.8 7 6.2 16.8M13.2 7l4.6 9.8M7.4 19h9.2"/></svg></div></div><div class="half-title"><h1>Tailscale</h1><div class="sub">尾网</div></div><div class="spacer"></div><button class="iconbtn" id="themeBtn">🌙</button></div>
+    <div class="stats half-stats"><div class="stat"><b id="tsState">--</b><span class="who" id="serveAccess">未接入</span></div><div class="stat"><b id="tsIp">--</b><span>尾网 IP</span></div></div>
+    <div class="stats half-stats half-stats-host"><div class="stat clickable" id="peersStat"><b id="tsPeers">--</b><span>在线设备 ›</span></div><div class="stat tlstat"><span class="tl tl-stat tl-yellow" id="serveTl"><i></i><i></i><i></i></span></div></div>
+   </section>
   </div>
-  <div class="stats">
-   <div class="stat"><b id="stRun">--</b><span>状态</span></div>
-   <div class="stat"><b id="stPort">--</b><span>端口</span></div>
-   <div class="stat"><b id="stDev">--</b><span>当前设备</span></div>
-   <div class="stat"><div id="sshTraffic" style="width:102px;margin-left:auto;transform:translateX(16px);height:38px;display:grid;grid-template-rows:1fr 1fr;align-items:center;font-size:13px;font-weight:600;color:var(--text);line-height:1;white-space:nowrap;text-align:left"><div style="display:grid;grid-template-columns:14px 30px minmax(58px,auto);align-items:center"><span style="font-size:13px;color:var(--text)">↓</span><span style="font-size:13px;color:var(--text)">接收</span><b id="sshRx" style="font-size:13px;font-weight:700;text-align:right;min-height:0;transform:translateX(-12px)">--</b></div><div style="display:grid;grid-template-columns:14px 30px minmax(58px,auto);align-items:center"><span style="font-size:13px;color:var(--text)">↑</span><span style="font-size:13px;color:var(--text)">发送</span><b id="sshTx" style="font-size:13px;font-weight:700;text-align:right;min-height:0;transform:translateX(-12px)">--</b></div></div></div>
-  </div>
-  <div class="addr" id="addrBox">--<small>点按复制连接命令</small></div>
-  <div class="addr" id="fpBox" style="margin-top:6px">--<small>主机指纹 · 点按复制</small></div>
-  <div class="row pwrrow"><div class="lab"><b>SSH info</b><span id="sshHint">关掉立即停止服务 · 长按看统计</span></div><div class="sw pwr" id="swEnabledHome"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.3 6.5a8 8 0 1 0 11.4 0"/></svg></div></div>
-  <div class="sysinfo" style="display:flex;gap:8px;padding:2px 0">
-   <div style="flex:1;min-width:0;background:var(--surface2,#eef1f6);border:1px solid var(--line);border-radius:10px;padding:6px 10px"><div style="font-size:10.5px;color:var(--muted)">温度</div><b id="sysTemp" style="font-size:12.5px;white-space:nowrap;letter-spacing:-.3px">--</b><div style="height:4px;border-radius:2px;background:var(--line);margin-top:4px;overflow:hidden"><i id="sysTempBar" style="display:block;height:100%;width:0;background:#34c759;border-radius:2px"></i></div></div>
-   <div id="cpuCard" title="长按看 CPU 详情" style="flex:1;min-width:0;background:var(--surface2,#eef1f6);border:1px solid var(--line);border-radius:10px;padding:6px 10px"><div style="font-size:10.5px;color:var(--muted)">CPU</div><b id="sysCpu" style="font-size:12.5px;white-space:nowrap;letter-spacing:-.3px">--</b><div style="height:4px;border-radius:2px;background:var(--line);margin-top:4px;overflow:hidden"><i id="sysCpuBar" style="display:block;height:100%;width:0;background:#34c759;border-radius:2px"></i></div></div>
-  </div>
-  <div class="tsmini">
-   <div class="access"><span class="alab">SSH</span><span class="atext" id="sshAccess">未接入</span><span class="tl tl-yellow" id="sshTl" title="未接入"><i></i><i></i><i></i></span><span class="tl-timer" id="sshTimer"></span></div>
-   <div class="tsfoot"><span>认证失败 <b id="sshAuthFail">--</b></span><span>监听 <b id="sshListen" style="font-family:ui-monospace,Menlo,monospace;font-size:10.5px;letter-spacing:-.2px;white-space:nowrap">--</b></span></div>
-  </div>
- </div>
-
-
- <div class="card" data-pane="overview" style="--accent:var(--blue)">
-  <div class="head"><div class="chip chip-ts"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="5" r="2.4" fill="currentColor" stroke="none"/><circle cx="5" cy="19" r="2.4" fill="currentColor" stroke="none"/><circle cx="19" cy="19" r="2.4" fill="currentColor" stroke="none"/><path d="M10.8 7 6.2 16.8M13.2 7l4.6 9.8M7.4 19h9.2"/></svg></div><div><h1>TS</h1><div class="sub">Tailscale 尾网</div></div><div class="spacer"></div><div id="tsTraffic" style="height:44px;display:grid;grid-template-rows:1fr 1fr;align-items:center;font-size:13px;font-weight:600;color:var(--text);line-height:1;white-space:nowrap"><div style="display:grid;grid-template-columns:14px 30px minmax(58px,auto);align-items:center"><span>↓</span><span>接收</span><b id="tsRx" style="color:var(--text);font-size:13px;font-weight:700;text-align:right;transform:translateX(-12px)">--</b></div><div style="display:grid;grid-template-columns:14px 30px minmax(58px,auto);align-items:center"><span>↑</span><span>发送</span><b id="tsTx" style="color:var(--text);font-size:13px;font-weight:700;text-align:right;transform:translateX(-12px)">--</b></div></div>
-</div>
-  <div class="stats tsstats">
-   <div class="stat"><b id="tsState">--</b><span>尾网状态</span></div>
-   <div class="stat"><b id="tsIp">--</b><span>尾网 IP</span></div>
-   <div class="stat clickable" id="peersStat"><b id="tsPeers">--</b><span>在线设备 ›</span></div>
-   <div class="stat"><b id="tsHost">--</b><span>节点名</span></div>
-  </div>
+  <div class="homestats" id="homeStats"><div class="lp-loading">统计加载中…</div></div>
+  <div class="homestats cpudetail" id="cpuDetail"><div class="lp-loading">CPU 加载中…</div></div>
+  <div id="slotHolder" style="display:none">
   <div class="tsmini tsdev">
    <h3><span>设备类型</span><b id="tsConnSum">加载中…</b></h3>
    <div id="tsMiniPeers"><div class="empty">加载中…</div></div>
   </div>
-  <div class="row pwrrow"><div class="lab"><b>TS info</b><span id="tsHint">关掉尾网立即断开 · 长按看统计</span></div><div class="sw pwr" id="swTs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.3 6.5a8 8 0 1 0 11.4 0"/></svg></div></div>
   <div class="tsmini" id="tsExtra">
    <div class="serveblock">
-    <div class="access"><span class="alab">Serve</span><span class="atext" id="serveAccess">未接入</span><span class="tl tl-yellow" id="serveTl" title="未接入"><i></i><i></i><i></i></span><span class="tl-timer" id="serveTimer"></span></div>
-    <h3><span>Serve 映射 <b id="tsServeCnt"></b></span></h3>
-    <div class="servechips" id="tsServeList"><span>加载中…</span></div>
+    <div class="authfail"><div class="af-top"><div class="af-pulse" id="afPulse"></div><div class="af-main"><div class="af-title" id="afTitle">认证信息</div><div class="af-sub" id="afSub">最近两次失败原因</div></div><div class="af-big"><span id="sshAuthFail">--</span><small>认证失败</small></div></div><div class="af-rows"><div class="af-r" id="sshAuthR1">--</div><div class="af-r" id="sshAuthR2">--</div></div><div class="af-rows af-login"><div class="af-r af-lh">最近登录</div><div class="af-r" id="sshLoginR1">--</div><div class="af-r" id="sshLoginR2">--</div></div></div>
    </div>
+  </div>
   </div>
  </div>
 
@@ -856,36 +1115,31 @@ function maskIp(ip){const a=String(ip||"").split(".");return a.length===4?a[0]+"
 function maskListen(v){return String(v||"--").replace(/(\d+)\.(\d+)\.(\d+)\.(\d+):(\d+)/g,(m,a,b,c,d,port)=>a+".***.***."+d+":"+maskPort(port));}
 function connCmdMasked(){const ip=st.ts_ip||st.lan_ip||"127.0.0.1";return "ssh -p "+maskPort(st.port||"2222")+" r**t@"+maskIp(ip);}
 // 开关状态缓存：首帧同步回填，程序回填不播滑动动画，只有手动拨动才动画
-const SW_IDS=["swEnabledHome","swAutostart","swBfu","swPassword","swBind","swTs","swTsAuto","swTaildrop","swAcceptRoutes","swAcceptDns","swShields","swAdvExit","swExitLan"];
+const SW_IDS=["swAutostart","swBfu","swPassword","swBind","swTsAuto","swTaildrop","swAcceptRoutes","swAcceptDns","swShields","swAdvExit","swExitLan"];
 let swCache={};try{swCache=JSON.parse(localStorage.getItem("ts_ssh_switch_cache")||"{}")||{};}catch(e){swCache={};}
 const swAnimate=new Set();
 function saveSwCache(){try{localStorage.setItem("ts_ssh_switch_cache",JSON.stringify(swCache));}catch(e){}}
 function applySwCache(){SW_IDS.forEach(id=>{const el=document.getElementById(id);if(!el||!(id in swCache))return;el.classList.add("noanim");el.classList.toggle("on",!!swCache[id]);});requestAnimationFrame(()=>requestAnimationFrame(()=>SW_IDS.forEach(id=>{const el=document.getElementById(id);if(el)el.classList.remove("noanim");})));}
 function markSwAnimate(){for(const id of arguments)swAnimate.add(id);}
 function render(){
- const run=st.running==="1";
- document.getElementById("stRun").innerHTML='<span class="dot'+(run?" on":"")+'"></span>'+(run?"运行中":"已停止");
- document.getElementById("stPort").textContent=maskPort(st.port||"--");
+ const run=st.running==="1",listening=st.listening==="1";
+ document.getElementById("stRun").innerHTML='<span class="dot'+(run&&listening?" on":"")+'"></span>'+(run?(listening?"运行中":"启动中/未监听"):"已停止");
+ document.getElementById("stPort").textContent=st.port||"--";
  document.getElementById("subLine").textContent=(st.device&&st.device!=="null"?st.device+" · ":"")+"r**t 登录 · "+(st.bind_all==="1"?"全部网卡监听":"本机/尾网监听");
- document.getElementById("addrBox").innerHTML=esc(connCmdMasked())+"<small>点按复制连接命令</small>";
- document.getElementById("fpBox").innerHTML=esc(maskFp(st.host_fp||"--"))+"<small>主机指纹 · 点按复制</small>";
  document.getElementById("pwHint").textContent=st.password_set==="1"?"root 加密码 · 已设密码":"还没设密码，先点改密码";
  const tsOn=st.ts_running==="1"&&st.ts_backend==="Running";
  document.getElementById("tsState").innerHTML='<span class="dot'+(tsOn?" on":"")+'"></span>'+(tsOn?"已连接":(st.ts_backend||"未运行"));
  document.getElementById("tsIp").textContent=st.ts_ip||"--";
  document.getElementById("tsPeers").textContent=st.ts_peers_online!=null?st.ts_peers_online:"--";
- document.getElementById("tsHost").textContent=(st.ts_hostname||"--").split(".")[0];
- document.getElementById("tsHint").textContent=st.ts_auth_url?"待登录，去设置页登录/换账号":"关掉尾网立即断开 · 长按看统计";
- setSw("swTs",st.ts_enabled==="1");setSw("swTsAuto",st.ts_autostart==="1");
- setSw("swEnabledHome",st.enabled==="1");setSw("swAutostart",st.autostart==="1");setSw("swBfu",st.bfu_enabled!=="0");
+setSw("swTsAuto",st.ts_autostart==="1");
+setSw("swAutostart",st.autostart==="1");setSw("swBfu",st.bfu_enabled==="1");
  setSw("swPassword",st.password_enabled==="1");setSw("swBind",st.bind_all==="1");
- document.getElementById("logBtn").classList.toggle("auto-on",st.log_auto_clean==="1");
  const kj=JSON.stringify(keys);
  if(kj!==render._kj){render._kj=kj;
  const kl=document.getElementById("keyList");
  if(!keys.length){kl.innerHTML='<div class="empty">暂无公钥，添加后可用公钥登录</div>';}
  else kl.innerHTML=keys.map(k=>{const m=k.fp.length>24?k.fp.slice(0,14)+'…'+k.fp.slice(-6):k.fp;
- return '<div class="keyrow"><div class="fp" data-full="'+esc(k.fp)+'" title="点按看全文">'+esc(m)+'<span>'+esc(k.comment||k.type)+' · 点按看全文/复制</span></div><button class="del" data-fp="'+esc(k.fp)+'">🗑</button></div>';}).join("");
+ return '<div class="keyrow"><div class="fp" data-full="'+esc(k.fp)+'">'+esc(m)+'<span>'+esc(k.comment||k.type)+' · 点按看全文/复制</span></div><button class="del" data-fp="'+esc(k.fp)+'">🗑</button></div>';}).join("");
  kl.querySelectorAll(".fp").forEach(e=>e.onclick=()=>{e.firstChild.textContent=e.dataset.full;copyText(e.dataset.full);});
  kl.querySelectorAll(".del").forEach(b=>b.onclick=()=>delKey(b.dataset.fp));}
  const cj=JSON.stringify({st,keys});
@@ -914,6 +1168,19 @@ function confirmDlg(title,msg,onOk){
  openDlg(title,'<div style="font-size:13.5px;line-height:1.6;margin-bottom:12px">'+esc(msg)+'</div><div class="btns"><button class="btn b-grey" onclick="closeDlg()">取消</button><button class="btn b-red" id="cfOk">确认</button></div>');
  document.getElementById("cfOk").onclick=()=>{closeDlg();onOk();};
 }
+async function powerToggle(kind){
+ const isTs=kind==="ts",on=isTs?st.ts_enabled==="1":st.enabled==="1";
+ const doIt=async()=>{
+  if(busy)return;busy=true;
+  const r=await exec(CTL+" set-"+(isTs?"ts-enabled":"enabled")+" "+(on?"0":"1"),30000);const m=parseKV(r.out);
+  busy=false;
+  if(m.ok!=="1"){toast("操作失败");await refresh();return;}
+  toast(on?(isTs?"尾网已关闭":"SSH 已关闭"):(isTs?"尾网启动中…":"SSH 已开启"));
+  await refresh();if(isTs&&!on)setTimeout(refresh,3000);
+ };
+ if(on)confirmDlg(isTs?"关闭尾网":"关闭 SSH",isTs?"确认关闭 Tailscale？远程连接会立即断开。":"确认关闭 SSH？远程登录会立即断开。",doIt);
+ else doIt();
+}
 async function toggle(key,swId){
  const el0=document.getElementById(swId);
  const turningOff=el0.classList.contains("on");
@@ -931,9 +1198,9 @@ async function doToggle(key,swId){
  const r=await exec(CTL+" set-"+key+" "+next,30000);const m=parseKV(r.out);
  busy=false;
  if(m.ok!=="1"){toast(m.err==="nopassword"?"先点改密码设一个密码":"操作失败");await refresh();return;}
- toast("已"+(next==="1"?"开启":"关闭"));markSwAnimate(swId,"swEnabledHome","swTs");await refresh();
+ toast("已"+(next==="1"?"开启":"关闭"));markSwAnimate(swId);await refresh();
 }
-document.getElementById("swEnabledHome").onclick=()=>toggle("enabled","swEnabledHome");
+
 document.getElementById("swAutostart").onclick=()=>toggle("autostart","swAutostart");
 document.getElementById("swBfu").onclick=()=>toggle("bfu-enabled","swBfu");
 document.getElementById("swPassword").onclick=()=>toggle("password-enabled","swPassword");
@@ -944,12 +1211,11 @@ document.getElementById("restartBtn").onclick=e=>{
  const r=await exec(CTL+" restart",30000);e.target.textContent="网关重启";
  toast(parseKV(r.out).running==="1"?"已重启":"重启失败，看日志");await refresh();
  });};
-document.getElementById("addrBox").onclick=()=>copyText(connCmd());
-document.getElementById("fpBox").onclick=()=>copyText(st.host_fp||"");
 let dlgSeq=0,dlgPushed=false,dlgPopSuppress=false;
-function openDlg(title,html,cls){document.getElementById("dlgTitle").textContent=title;document.getElementById("dlgBody").innerHTML=html;document.getElementById("dlgHeadExtra").innerHTML="";document.querySelector(".dlg").className="dlg"+(cls?" "+cls:"");const mk=document.getElementById("mask");const was=mk.classList.contains("show");mk.className="mask show";
+function parkSlots(){const h=document.getElementById("slotHolder");if(!h)return;const a=document.querySelector(".authfail"),d=document.querySelector(".tsdev");if(a&&a.parentNode!==h)h.appendChild(a);if(d&&d.parentNode!==h)h.appendChild(d);}
+function openDlg(title,html,cls){parkSlots();document.getElementById("dlgTitle").textContent=title;document.getElementById("dlgBody").innerHTML=html;document.getElementById("dlgHeadExtra").innerHTML="";document.querySelector(".dlg").className="dlg"+(cls?" "+cls:"");const mk=document.getElementById("mask");const was=mk.classList.contains("show");mk.className="mask show"+(cls?" "+cls:"");
  if(!was&&!dlgPushed){try{history.pushState({dlg:1},"","#d"+(++dlgSeq));dlgPushed=true;}catch(e){}}} // 弹窗垫一层历史：系统返回先关弹窗不退出模块（hash 变化才触发 KSU webCanGoBack）
-function hideDlg(){const mk=document.getElementById("mask");mk.classList.remove("show");}
+function hideDlg(){parkSlots();const mk=document.getElementById("mask");mk.classList.remove("show");}
 function closeDlg(){hideDlg();if(dlgPushed){dlgPushed=false;dlgPopSuppress=true;try{history.back();}catch(e){dlgPopSuppress=false;}}}
 window.addEventListener("popstate",()=>{if(dlgPopSuppress){dlgPopSuppress=false;return;}if(dlgPushed){dlgPushed=false;hideDlg();}});
 document.getElementById("mask").addEventListener("click",e=>{if(e.target.id==="mask")closeDlg();});
@@ -996,35 +1262,63 @@ async function delKey(fp){
   closeDlg();toast(parseKV(r.out).ok==="1"?"已删除":"删除失败");keysLoaded=false;await refresh();
  };
 }
+// 日志行中文大意：[事件] 行本身是中文，做醒目；英文原始行给一句中文关键意思，原文保留在下面变淡
+function fmtLogLine(l){
+ const m=l.match(/^(\d{4})-(\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}) \[事件\] (.*)$/);
+ if(m){const cls=/警告|冻结/.test(m[4])?" warn":(/停止|消失/.test(m[4])?" stop":"");
+  return '<div class="logline evt'+cls+'">'+esc(m[2]+" "+m[3]+" "+m[4])+'</div>';}
+ const rules=[
+  [/LinkChange|link change/i,"网络链路变了（Wi-Fi/移动数据切换）"],
+  [/magicsock|endpoint.*change|rebind/i,"尾网直连通道在重新打洞/换端点"],
+  [/derp|relay/i,"走中继服务器转发（没直连上）"],
+  [/control.*(connected|login)|logged in|auth.*success/i,"已连上尾网控制服务器/登录成功"],
+  [/control.*(error|fail)|failed to connect|connection refused|timeout|timed out/i,"连接失败/超时"],
+  [/handshake/i,"正在和对端握手建隧道"],
+  [/peer.*(online|offline)|node.*(online|offline)/i,"有设备上线/下线"],
+  [/netcheck|nat|portmap|upnp/i,"在检测网络类型/端口映射"],
+  [/dns|resolve/i,"域名解析相关"],
+  [/health|warn|error|fail/i,"有警告/错误，看原文"],
+  [/starting|started|listening|listen/i,"服务启动/开始监听端口"],
+  [/exit|stopped|shutdown|terminat|killed/i,"进程退出/被停止"],
+  [/auth succeeded|password auth|publickey/i,"有人登录成功（SSH）"],
+  [/connection closed|disconnect/i,"连接已断开"],
+  [/serve|funnel/i,"Serve 转发相关"]];
+ for(const r of rules)if(r[0].test(l))return '<div class="logline"><span class="zh">'+esc(r[1])+'</span><span class="raw">'+esc(l)+'</span></div>';
+ return '<div class="logline"><span class="zh">原始记录</span><span class="raw">'+esc(l)+'</span></div>';
+}
 async function openLogs(tab){
- openDlg("日志",'<div class="logtabs"><button id="logTabSsh">SSH日志</button><button id="logTabTs">TS日志</button></div><div class="loglist" id="logBody">加载中…</div>',"logglass");
- document.getElementById("dlgHeadExtra").innerHTML='<button class="btn b-red" id="logClear" style="width:84px;height:28px;font-size:12px;border-radius:999px">清除日志</button>';
+ openDlg(tab==="ssh"?"SSH 日志":"TS 日志",'<div id="logWrap"><div class="loglist" id="logBody">加载中…</div></div>',"logglass");
+ document.getElementById("dlgHeadExtra").innerHTML='<button class="btn b-grey" id="logAuto" style="width:88px;height:28px;font-size:12px;border-radius:999px;margin-right:6px">自动清理·关</button><button class="btn b-red" id="logClear" style="width:84px;height:28px;font-size:12px;border-radius:999px">清除日志</button>';
  let cur=tab,seq=0;
  const load=async t=>{cur=t;const my=++seq;
-  document.getElementById("logTabSsh").className=t==="ssh"?"on":"";
-  document.getElementById("logTabTs").className=t==="ts"?"on":"";
   const e=document.getElementById("logBody");if(e)e.textContent="加载中…";
   const r=await exec(CTL+(t==="ssh"?" logs":" ts-logs"),30000);
   if(my!==seq)return;
-  const el=document.getElementById("logBody");if(el){const txt=(r.out||"").trim();el.innerHTML=txt?txt.split("\n").map(l=>'<div class="logline">'+esc(l)+'</div>').join(""):"暂无日志";}
+  const el=document.getElementById("logBody");if(el){const txt=(r.out||"").trim();el.innerHTML=txt?txt.split("\n").map(fmtLogLine).join(""):"暂无日志";el.scrollTop=el.scrollHeight;requestAnimationFrame(()=>{el.scrollTop=el.scrollHeight;});}
  };
- document.getElementById("logTabSsh").onclick=()=>load("ssh");
- document.getElementById("logTabTs").onclick=()=>load("ts");
+ const la=document.getElementById("logAuto");
+ const syncAuto=()=>{la.textContent="自动清理"+(st.log_auto_clean==="1"?"·开":"·关");la.className="btn "+(st.log_auto_clean==="1"?"b-teal":"b-grey");};
+ syncAuto();
+ la.onclick=async()=>{const r=await exec(CTL+" toggle-log-auto-clean",30000);const m=parseKV(r.out);
+  if(m.ok==="1"){st.log_auto_clean=m.log_auto_clean;syncAuto();toast(m.log_auto_clean==="1"?"日志自动清理已开启":"日志自动清理已关闭");}
+  else toast("自动清理切换失败");};
  document.getElementById("logClear").onclick=()=>{const t=cur;confirmDlg("清除日志","确认清除 "+(t==="ssh"?"SSH":"TS")+" 日志？清掉后不能恢复。",async()=>{const r=await exec(CTL+(t==="ssh"?" logs-clear":" ts-logs-clear"),30000);toast(parseKV(r.out).ok==="1"?"日志已清除":"清除失败");openLogs(t);});};
  load(tab);
 }
 // 长按统计预取+缓存：ctl stats 实测约1秒，按住120ms就后台先查，长按触发时先显缓存再刷新，免卡顿/跳高
 var statsCacheM=null,statsCacheAt=0,statsPromise=null;
+// SSH 速率状态须在首帧缓存渲染 renderHomeStats 之前声明（原声明在文件后部 let，
+// 缓存渲染时命中 TDZ 抛错并中断整段脚本，统计面板不显示且后续刷新不注册）
+let sshRatePrev=null,sshRate={rx:null,tx:null};
 try{const _sc=JSON.parse(localStorage.getItem("ts_ssh_stats")||"null");if(_sc&&_sc.m){statsCacheM=_sc.m;statsCacheAt=_sc.at||0;}}catch(e){}
 function fetchStats(){
  if(statsPromise)return statsPromise;
  statsPromise=exec(CTL+" stats",30000).then(r=>{const m=parseKV(r.out);
-  if(m&&Object.keys(m).length>3){statsCacheM=m;statsCacheAt=Date.now();
+  if(m&&Object.keys(m).length>3){statsCacheM=m;statsCacheAt=Date.now();renderHomeStats(m);
    try{localStorage.setItem("ts_ssh_stats",JSON.stringify({m:m,at:statsCacheAt}));}catch(e){}}
   return statsCacheM||m;}).catch(()=>statsCacheM).finally(()=>{statsPromise=null;});
  return statsPromise;
 }
-function prefetchStats(){if(Date.now()-statsCacheAt>15000)fetchStats();}
 // CPU 快查：ctl cpu 只读 /proc /sys(约0.06秒)，不等 extra/stats 里的 tailscale/ss(约0.65~0.91秒)
 var cpuCacheM=null,cpuCacheAt=0,cpuPromise=null;
 try{const _cc=JSON.parse(localStorage.getItem("ts_ssh_cpu")||"null");if(_cc&&_cc.m){cpuCacheM=_cc.m;cpuCacheAt=_cc.at||0;}}catch(e){}
@@ -1037,81 +1331,90 @@ function fetchCpu(){
   return cpuCacheM;}).catch(()=>cpuCacheM).finally(()=>{cpuPromise=null;});
  return cpuPromise;
 }
+// CPU 详情直接显示在统计下方（原弹窗内容），无按钮不点击
+function renderCpuDetail(m){
+ const body=document.getElementById("cpuDetail");if(!body||!m)return;
+ const ghz=v=>v?(+v/1000000).toFixed(2)+" GHz":"--";
+ const rows=[
+  ["压力（10秒）",m.sys_cpu_psi?m.sys_cpu_psi+"%":"--"],
+  ["压力（60秒）",m.sys_cpu_psi60?m.sys_cpu_psi60+"%":"--"],
+  ["压力（300秒）",m.sys_cpu_psi300?m.sys_cpu_psi300+"%":"--"],
+  ["负载 1/5/15分",(m.sys_load1||"--")+" / "+(m.sys_load5||"--")+" / "+(m.sys_load15||"--")],
+  ["核心数",m.sys_ncpu||"--"],
+  ["当前频率（均/峰）",ghz(m.sys_cpu_freq_avg_khz)+" / "+ghz(m.sys_cpu_freq_peak_khz)],
+  ["最高频率",ghz(m.sys_cpu_freq_max_khz)],
+  ["CPU 温度",m.sys_cpu_temp_c?m.sys_cpu_temp_c+" °C":"--"],
+  ["调速器",m.sys_cpu_governor||"--"],
+  ["开机时长",m.sys_uptime_s?fmtUp(+m.sys_uptime_s):"--"]];
+ const num=v=>{const n=parseFloat(v);return isNaN(n)?0:n;};
+ const psi=num(m.sys_cpu_psi),rate=Math.max(0,Math.min(100,Math.round(psi)));
+ const ringColor=psi>=60?"#ff3b30":psi>=30?"#ffb300":"#28b463";
+ const cats=[["10秒",num(m.sys_cpu_psi),"#28b463"],["60秒",num(m.sys_cpu_psi60),"#0a84ff"],["300秒",num(m.sys_cpu_psi300),"#8e44ec"],["温度",num(m.sys_cpu_temp_c),"#ff7a00"]];
+ const max=Math.max(1,...cats.map(c=>c[1]));
+ const bars=cats.map(c=>'<div class="lp-bar-col"><div class="lp-bar" style="height:'+Math.max(3,Math.round(c[1]/max*26))+'px;background:'+c[2]+'"></div></div>').join("");
+ const labels=cats.map(c=>"<span>"+c[0]+"</span>").join("");
+ const C=2*Math.PI*42,off=C*(1-rate/100);
+ const list=rows.map(x=>'<div class="lp-row"><span>'+esc(x[0])+'</span><b>'+esc(x[1]===""||x[1]==null?"--":x[1])+'</b></div>').join("");
+ body.innerHTML='<div class="lp-dual"><div class="lp-sec"><div class="lp-sec-title">CPU</div><div class="lp-wrap"><div class="lp-list">'+list+'</div>'
+  +'<div class="lp-visual"><div class="lp-ring" id="cpuRing"><svg viewBox="0 0 104 104"><circle class="ring-bg" cx="52" cy="52" r="42"/>'
+  +'<circle class="ring-fg" cx="52" cy="52" r="42" stroke="'+ringColor+'" stroke-dasharray="'+C.toFixed(1)+'" stroke-dashoffset="'+off.toFixed(1)+'"/></svg>'
+  +'<div class="lp-ring-num">'+rate+'%<small>压力</small></div></div>'
+  +'<div class="lp-bars">'+bars+'</div><div class="lp-bar-labels">'+labels+'</div></div></div></div>'
+  +'</div>';
+}
+
+// 点CPU压力圆环:各核心占用+频率+占用最高进程(ctl cpu-top两次采样差分,固定睡0.25秒)
+// 预采样+缓存:页面空闲和手指按下圆环时先采样,点开先显上次结果再后台刷新,不等采样才出内容
+var cpuTopCacheHtml=null,cpuTopCacheAt=0,cpuTopPromise=null;
+function fetchCpuTop(){
+ if(cpuTopPromise)return cpuTopPromise;
+ cpuTopPromise=exec(CTL+" cpu-top",15000).then(r=>{
+  const cores={},freq={},procs=[];
+  (r.out||"").split("\n").forEach(l=>{const i=l.indexOf("=");if(i<0)return;const k=l.slice(0,i),v=l.slice(i+1).split("|");
+   if(k==="core")cores[v[0]]=+v[1];else if(k==="freq")freq[v[0]]=+v[1];else if(k==="proc")procs.push(v);});
+  const ids=Object.keys(cores).sort((a,b)=>a-b);
+  if(!ids.length)return null;
+  const ghz=v=>v?(v/1000000).toFixed(2)+" GHz":"--";
+  const cg=ids.map(id=>{const pc=Math.max(0,Math.min(100,cores[id]));
+   return '<div class="corerow"><span>核 '+id+'</span><span class="cb"><i style="width:'+pc.toFixed(0)+'%"></i></span><b>'+pc.toFixed(0)+'%</b><span class="cfreq">'+ghz(freq[id])+'</span></div>';}).join("");
+  const pl=procs.length?procs.map(v=>'<div class="procrow"><span class="pname">'+esc(v[0])+'</span><span class="ppid">PID '+esc(v[2])+'</span><b>'+(+v[1]).toFixed(1)+'%</b></div>').join(""):'<div class="empty">采样瞬间没有明显占用</div>';
+  cpuTopCacheHtml='<div class="lp-sec-title">各核心占用 / 频率</div><div class="coregrid">'+cg+'</div>'
+   +'<div class="lp-sec-title" style="margin-top:12px">占用最高进程</div>'+pl
+   +'<div style="color:var(--muted);font-size:11px;padding-top:8px">0.25 秒采样差分，进程百分比按全部核心总容量算</div>';
+  cpuTopCacheAt=Date.now();
+  return cpuTopCacheHtml;
+ }).catch(()=>null).finally(()=>{cpuTopPromise=null;});
+ return cpuTopPromise;
+}
+async function openCpuTop(){
+ // 先弹:有缓存直接显缓存,没有显采样中;等弹窗画出来一帧再发采样,不堵首帧
+ openDlg("CPU 核心与进程",cpuTopCacheHtml||'<div class="lp-loading">采样中…</div>');
+ const shownAt=cpuTopCacheAt;
+ await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+ const html=await fetchCpuTop();
+ const body=document.getElementById("dlgBody");
+ if(!body||!document.getElementById("mask").classList.contains("show"))return;
+ if(html&&cpuTopCacheAt!==shownAt)body.innerHTML=html;
+ else if(!html&&!cpuTopCacheHtml)body.innerHTML='<div class="empty">没拿到数据，再点一次试试</div>';
+}
+document.getElementById("cpuDetail").addEventListener("pointerdown",e=>{if(e.target.closest("#cpuRing"))fetchCpuTop();});
+document.getElementById("cpuDetail").addEventListener("click",e=>{if(e.target.closest("#cpuRing"))openCpuTop();});
+// 首屏空闲时预采样一次,第一次点开也有缓存可显
+setTimeout(()=>{if(!document.hidden)fetchCpuTop();},3000);
 function applyCpuSys(m){
  if(!m)return;
- const psi=parseFloat(m.sys_cpu_psi),batT=parseFloat(m.sys_bat_temp_c),cpuT=parseFloat(m.sys_cpu_temp_c);
- if(!isNaN(batT)||!isNaN(cpuT)){
-  document.getElementById("sysTemp").textContent="电池"+(isNaN(batT)?"--":batT.toFixed(1)+"°")+" · CPU"+(isNaN(cpuT)?"--":cpuT.toFixed(1)+"°");
-  const mx=Math.max(isNaN(batT)?0:batT,isNaN(cpuT)?0:cpuT);
-  const b=document.getElementById("sysTempBar");b.style.width=Math.min(100,mx/60*100)+"%";
-  b.style.background=mx>=50?"#ff3b30":mx>=40?"#ffb300":"#34c759";}
- if(!isNaN(psi)){document.getElementById("sysCpu").textContent=psi.toFixed(1)+"%"+(m.sys_load1?(" · 负载"+(+m.sys_load1).toFixed(1)+"/"+(m.sys_ncpu||"?")):"");
-  const b=document.getElementById("sysCpuBar");b.style.width=Math.min(100,psi)+"%";b.style.background=psi>=60?"#ff3b30":psi>=30?"#ffb300":"#34c759";}
+ if(m!==cpuCacheM)cpuCacheM=Object.assign({},cpuCacheM||{},m);
+ renderCpuDetail(cpuCacheM);
 }
 function freshStatsCache(){return statsCacheM&&Date.now()-statsCacheAt<300000?statsCacheM:null;}
-// 日志图标：短按看日志，长按(550ms)开关自动清理轮转，绿点=已开启
-(function(){
- const b=document.getElementById("logBtn");let timer=0,fired=false,sx=0,sy=0;
- const cancel=()=>{clearTimeout(timer);timer=0;};
- b.addEventListener("pointerdown",e=>{fired=false;sx=e.clientX;sy=e.clientY;cancel();
-  timer=setTimeout(async()=>{fired=true;timer=0;if(navigator.vibrate)navigator.vibrate(15);
-   const r=await exec(CTL+" toggle-log-auto-clean",30000);const m=parseKV(r.out);
-   if(m.ok==="1"){st.log_auto_clean=m.log_auto_clean;b.classList.toggle("auto-on",m.log_auto_clean==="1");
-    toast(m.log_auto_clean==="1"?"日志自动清理已开启":"日志自动清理已关闭");}
-   else toast("自动清理切换失败");},550);});
- b.addEventListener("pointermove",e=>{if(timer&&Math.hypot(e.clientX-sx,e.clientY-sy)>10)cancel();});
- ["pointerup","pointercancel","pointerleave"].forEach(ev=>b.addEventListener(ev,cancel));
- b.addEventListener("contextmenu",e=>e.preventDefault());
- b.onclick=()=>{if(fired){fired=false;return;}openLogs("ssh");};
-})();
-// CPU 卡长按(550ms)详情 MD 弹窗；存储卡不加
-(function(){
- const b=document.getElementById("cpuCard");if(!b)return;let timer=0,preTimer=0,sx=0,sy=0;
- const cancel=()=>{clearTimeout(timer);clearTimeout(preTimer);timer=0;preTimer=0;};
- b.addEventListener("pointerdown",e=>{sx=e.clientX;sy=e.clientY;cancel();
-  fetchCpu();
-  timer=setTimeout(async()=>{timer=0;if(navigator.vibrate)navigator.vibrate(15);
-   const renderCpu=m=>{
-   const ghz=v=>v?(+v/1000000).toFixed(2)+" GHz":"--";
-   const rows=[
-    ["压力（10秒）",m.sys_cpu_psi?m.sys_cpu_psi+"%":"--"],
-    ["压力（60秒）",m.sys_cpu_psi60?m.sys_cpu_psi60+"%":"--"],
-    ["压力（300秒）",m.sys_cpu_psi300?m.sys_cpu_psi300+"%":"--"],
-    ["负载 1/5/15分",(m.sys_load1||"--")+" / "+(m.sys_load5||"--")+" / "+(m.sys_load15||"--")],
-    ["核心数",m.sys_ncpu||"--"],
-    ["当前频率（均/峰）",ghz(m.sys_cpu_freq_avg_khz)+" / "+ghz(m.sys_cpu_freq_peak_khz)],
-    ["最高频率",ghz(m.sys_cpu_freq_max_khz)],
-    ["CPU 温度",m.sys_cpu_temp_c?m.sys_cpu_temp_c+" °C":"--"],
-    ["电池温度",m.sys_bat_temp_c?m.sys_bat_temp_c+" °C":"--"],
-    ["调速器",m.sys_cpu_governor||"--"],
-    ["开机时长",m.sys_uptime_s?fmtUp(+m.sys_uptime_s):"--"]];
-   const body=document.getElementById("dlgBody");if(!body)return;
-   const num=v=>{const n=parseFloat(v);return isNaN(n)?0:n;};
-   const psi=num(m.sys_cpu_psi),rate=Math.max(0,Math.min(100,Math.round(psi)));
-   const ringColor=psi>=60?"#ff3b30":psi>=30?"#ffb300":"#28b463";
-   const cats=[["10秒",num(m.sys_cpu_psi),"#28b463"],["60秒",num(m.sys_cpu_psi60),"#0a84ff"],["300秒",num(m.sys_cpu_psi300),"#8e44ec"],["温度",num(m.sys_cpu_temp_c),"#ff7a00"]];
-   const max=Math.max(1,...cats.map(c=>c[1]));
-   const bars=cats.map(c=>'<div class="lp-bar-col"><div class="lp-bar" style="height:'+Math.max(3,Math.round(c[1]/max*38))+'px;background:'+c[2]+'"></div></div>').join("");
-   const labels=cats.map(c=>"<span>"+c[0]+"</span>").join("");
-   const C=2*Math.PI*42,off=C*(1-rate/100);
-   const list=rows.map(x=>'<div class="lp-row"><span>'+esc(x[0])+'</span><b>'+esc(x[1]===""||x[1]==null?"--":x[1])+'</b></div>').join("");
-   body.innerHTML='<div class="lp-dual"><div class="lp-sec"><div class="lp-sec-title">CPU</div><div class="lp-wrap"><div class="lp-list">'+list+'</div>'
-    +'<div class="lp-visual"><div class="lp-ring"><svg viewBox="0 0 104 104"><circle class="ring-bg" cx="52" cy="52" r="42"/>'
-    +'<circle class="ring-fg" cx="52" cy="52" r="42" stroke="'+ringColor+'" stroke-dasharray="'+C.toFixed(1)+'" stroke-dashoffset="'+off.toFixed(1)+'"/></svg>'
-    +'<div class="lp-ring-num">'+rate+'%<small>压力</small></div></div>'
-    +'<div class="lp-bars">'+bars+'</div><div class="lp-bar-labels">'+labels+'</div></div></div></div>'
-    +'<div style="color:var(--muted);font-size:11px;padding:6px 2px 0">负载含小米内核 D 态线程会偏高，压力百分比更可信</div></div>';
-   };
-   const cached=cpuCacheM||freshStatsCache();
-   openDlg("CPU 详情",cached?"":'<div class="lp-loading">加载中…</div>',"statglass");
-   if(cached)renderCpu(cached);
-   const m=await fetchCpu();
-   if(m&&document.getElementById("mask").classList.contains("show")&&document.getElementById("dlgTitle").textContent==="CPU 详情")renderCpu(m);
-  },350);});
- b.addEventListener("pointermove",e=>{if(timer&&Math.hypot(e.clientX-sx,e.clientY-sy)>10)cancel();});
- ["pointerup","pointercancel","pointerleave"].forEach(ev=>b.addEventListener(ev,cancel));
- b.addEventListener("contextmenu",e=>e.preventDefault());
-})();
+// 红绿灯长按(450ms)看对应日志：SSH灯→SSH日志、TS灯→TS日志，弹窗左右滑切换保留；短按仍进图标信息
+function bindTlLog(id,tab,iconId){
+ const b=document.getElementById(id);if(!b)return;
+ b.style.cursor="pointer";
+ b.onclick=e=>{e.stopPropagation();openLogs(tab);};
+}
+bindTlLog("sshTl","ssh","sshIcon");
+bindTlLog("serveTl","ts","tsIcon");
 // 夜间图标：短按手动切换，长按(550ms)开关跟随系统，🌗+绿点=跟随中；长按关闭时锁定当前明暗
 (function(){
  const b=document.getElementById("themeBtn");let timer=0,fired=false,sx=0,sy=0;
@@ -1148,17 +1451,19 @@ function freshStatsCache(){return statsCacheM&&Date.now()-statsCacheAt<300000?st
 applySwCache();
 try{const c=JSON.parse(localStorage.getItem("ts_ssh_cache")||"null");if(c){st=c.st||{};keys=c.keys||[];render();}}catch(e){}
 // 先让首帧画出来再发查询，概览下方数据随后补；之后每 30 秒顺序刷新一次，不并发堆 exec
-if(cpuCacheM)applyCpuSys(cpuCacheM);
-requestAnimationFrame(()=>setTimeout(async()=>{fetchCpu();await refresh();loadTsExtra();},30));
-setInterval(async()=>{if(document.hidden||document.getElementById("mask").classList.contains("show"))return;fetchCpu();await refresh();loadTsExtra();},30000);
+// 缓存首帧渲染单独兜底：渲染异常不能中断整段脚本，后面的首刷/定时刷新必须照常注册
+try{if(cpuCacheM)applyCpuSys(cpuCacheM);}catch(e){}
+try{if(statsCacheM)renderHomeStats(statsCacheM);}catch(e){}
+requestAnimationFrame(()=>setTimeout(async()=>{fetchCpu();await refresh();loadTsExtra();fetchStats();},30));
+setInterval(async()=>{if(document.hidden||document.getElementById("mask").classList.contains("show"))return;fetchCpu();await refresh();loadTsExtra();fetchStats();},30000);
 
-document.getElementById("swTs").onclick=()=>toggle("ts-enabled","swTs");
+
 document.getElementById("swTsAuto").onclick=()=>toggle("ts-autostart","swTsAuto");
 document.getElementById("tsRestartBtn").onclick=e=>{
  confirmDlg("尾网重启","确认重启尾网？远程连接会短暂断开。",async()=>{
  e.target.textContent="重启中…";
  const r=await exec(CTL+" ts-restart",60000);e.target.textContent="尾网重启";
- toast(parseKV(r.out).ts_running==="1"?"尾网已重启":"重启失败，看尾网日志");
+ toast(parseKV(r.out).ok==="1"?"尾网重启中…":"重启失败，看尾网日志");
  setTimeout(refresh,3000);await refresh();
  });};
 document.getElementById("serveBtn").onclick=async()=>{
@@ -1535,7 +1840,7 @@ async function loadPrefs(){
  const r=await exec(CTL+" ts-prefs",30000);prefs=parseKV(r.out);
  setSw("swAcceptRoutes",prefs.accept_routes==="1");setSw("swAcceptDns",prefs.accept_dns==="1");
  setSw("swShields",prefs.shields_up==="1");setSw("swAdvExit",prefs.advertise_exit==="1");
- setSw("swExitLan",prefs.exit_allow_lan==="1");setSw("swTaildrop",prefs.taildrop_auto!=="0");
+ setSw("swExitLan",prefs.exit_allow_lan==="1");setSw("swTaildrop",prefs.taildrop_auto==="1");
  document.getElementById("advRoutes").value=(prefs.advertise_routes||"").split(",").filter(x=>x&&x!=="0.0.0.0/0"&&x!=="::/0").join(",");
  document.getElementById("tsVer").textContent=prefs.ts_version?("v"+prefs.ts_version):"";
  loadPeers();
@@ -1660,33 +1965,54 @@ document.getElementById("swTaildrop").onclick=async()=>{
  toast(parseKV(r.out).ok==="1"?"自动接收已"+(next==="1"?"开启":"关闭"):"操作失败");
  markSwAnimate("swTaildrop");loadPrefs();
 };
-// ---- 公钥：圆形钥匙按钮 -> 弹窗（主页不摆明文）----
-function openKeys(){
+// ---- 图标弹窗：SSH / TS 内容分别放（原钥匙弹窗拆分）----
+function powerBtns(kind){
+ const on=kind==="ts"?st.ts_enabled==="1":st.enabled==="1";
+ return '<div class="btns" style="margin-top:12px"><button class="btn '+(on?"b-red":"b-teal")+'" id="pwrBtn">'+(on?"关闭":"开启")+'</button>'
+  +'<button class="btn b-orange" id="pwrRestart">重启</button></div>';
+}
+function bindPowerBtns(kind){
+ document.getElementById("pwrBtn").onclick=()=>powerToggle(kind);
+ document.getElementById("pwrRestart").onclick=()=>restartSvc(kind);
+}
+function openSshInfo(){
  const list=keys.length?keys.map(k=>{const m=k.fp.length>24?k.fp.slice(0,14)+'…'+k.fp.slice(-6):k.fp;
   return '<div class="keyrow"><div class="fp" data-full="'+esc(k.fp)+'">'+esc(m)+'<span>'+esc(k.comment||k.type)+' · 点按看全文/复制</span></div><button class="del" data-fp="'+esc(k.fp)+'">🗑</button></div>';}).join("")
   :'<div class="empty">暂无公钥，添加后可用公钥登录</div>';
+ const connHtml='<div class="addr" id="akCmd" style="margin:0 0 6px">'+esc(connCmdMasked())+'<small>连接命令 · 点按复制</small></div>'
+  +'<div class="addr" id="akFp" style="margin:0 0 12px">'+esc(maskFp(st.host_fp||"--"))+'<small>主机指纹 · 点按复制</small></div>';
+ openDlg("SSH",connHtml+'<div style="display:flex;align-items:center;gap:7px;margin-bottom:4px"><b style="font-size:14px">授权公钥</b><span style="color:var(--muted);font-size:11.5px">'+keys.length+' 把</span></div>'
+  +list+'<div class="btns" style="grid-template-columns:1fr;margin-top:10px"><button class="btn b-teal" id="addKeyBtn2">添加公钥</button></div>'+powerBtns("ssh"));
+ document.getElementById("akCmd").onclick=()=>copyText(connCmd());
+ document.getElementById("akFp").onclick=()=>copyText(st.host_fp||"");
+ document.querySelectorAll("#dlgBody .fp").forEach(e=>e.onclick=()=>{e.firstChild.textContent=e.dataset.full;copyText(e.dataset.full);});
+ document.querySelectorAll("#dlgBody .del").forEach(b=>b.onclick=()=>delKey(b.dataset.fp));
+ document.getElementById("addKeyBtn2").onclick=()=>document.getElementById("addKeyBtn").click();
+ bindPowerBtns("ssh");
+}
+function openTsInfo(){
  const tsOn=st.ts_running==="1"&&st.ts_backend==="Running";
  const url=st.ts_auth_url||"";
+ const addrHtml='<div class="addr" id="tsAddr" style="margin:0 0 6px">'+esc(st.ts_ip||"--")+'<small>尾网地址 · 点按复制</small></div>'
+  +(st.ts_hostname?'<div class="addr" id="tsHostName" style="margin:0 0 12px">'+esc(st.ts_hostname)+'<small>节点域名 · 点按复制</small></div>':"");
  const tsHtml='<div style="border-top:1px solid var(--line);margin-top:14px;padding-top:12px">'
   +'<div style="display:flex;align-items:center;gap:7px;margin-bottom:8px"><span class="dot'+(tsOn?" on":"")+'"></span><b style="font-size:14px">TS 登录</b><span style="color:var(--muted);font-size:11.5px">'+(tsOn?("已连接"+(st.ts_hostname?" · "+esc(st.ts_hostname.split(".")[0]):"")):(url?"待登录授权":esc(st.ts_backend||"未运行")))+'</span></div>'
   +(url?'<div class="addr" id="akUrl" style="margin:0 0 10px">'+esc(url)+'<small>点按复制登录链接，在浏览器打开授权</small></div>':"")
   +'<input id="akIn2" placeholder="auth key（tskey-auth-…，换账号填新的）" autocomplete="off">'
   +'<div class="btns"><button class="btn b-grey" id="akLink">'+(tsOn?"已登录":"获取登录链接")+'</button><button class="btn b-orange" id="akOk2">登录 / 换账号</button></div>'
   +'<div class="sub" style="margin-top:7px">已登录不用填；填 auth key 或用链接即可换账号</div></div>';
- openDlg("钥匙",'<div style="display:flex;align-items:center;gap:7px;margin-bottom:4px"><b style="font-size:14px">SSH 授权公钥</b><span style="color:var(--muted);font-size:11.5px">'+keys.length+' 把</span></div>'
-  +list+'<div class="btns" style="grid-template-columns:1fr;margin-top:10px"><button class="btn b-teal" id="addKeyBtn2">添加公钥</button></div>'+tsHtml);
- document.querySelectorAll("#dlgBody .fp").forEach(e=>e.onclick=()=>{e.firstChild.textContent=e.dataset.full;copyText(e.dataset.full);});
- document.querySelectorAll("#dlgBody .del").forEach(b=>b.onclick=()=>delKey(b.dataset.fp));
- document.getElementById("addKeyBtn2").onclick=()=>document.getElementById("addKeyBtn").click();
+ openDlg("TS",addrHtml+tsHtml+powerBtns("ts"));
+ document.getElementById("tsAddr").onclick=()=>copyText(st.ts_ip||"");
+ const hn=document.getElementById("tsHostName");if(hn)hn.onclick=()=>copyText(st.ts_hostname||"");
  const urlEl=document.getElementById("akUrl");if(urlEl)urlEl.onclick=()=>copyText(url);
  document.getElementById("akLink").onclick=async()=>{
   if(url){copyText(url);return;}
   await refresh();
-  if(st.ts_backend==="Running"){openKeys();toast("TS 已登录，不用登录链接");return;}
+  if(st.ts_backend==="Running"){openTsInfo();toast("TS 已登录，不用登录链接");return;}
   toast("请求登录链接中…");
   await exec(CTL+" ts-up",60000);
   for(let i=0;i<5&&!st.ts_auth_url;i++){await new Promise(r=>setTimeout(r,2000));await refresh();}
-  openKeys();
+  openTsInfo();
   toast(st.ts_auth_url?"登录链接已生成，点按复制":(st.ts_backend==="Running"?"TS 已登录，不用登录链接":"没拿到链接，看 TS日志"));
  };
  document.getElementById("akOk2").onclick=async()=>{
@@ -1696,110 +2022,106 @@ function openKeys(){
   const r=await exec(CTL+" ts-login-authkey-b64 "+b64(v),90000);
   const ok=parseKV(r.out).ok==="1";
   toast(ok?"TS 登录成功":"登录失败，看 TS日志");
-  await refresh();if(ok)closeDlg();else openKeys();
+  await refresh();if(ok)closeDlg();else openTsInfo();
  };
+ bindPowerBtns("ts");
 }
-document.getElementById("keysBtn").onclick=openKeys;
 
-// ---- 长按开关看统计（350ms，短按仍开关，长按不误触发）----
+// ---- 统计（功能区直接显示）----
+function fmtStopTime(v){if(!v)return "无记录";const m=String(v).match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}:\d{2}:\d{2})/);return m?(m[2]+"-"+m[3]+" "+m[4]):v;}
 function fmtBytes(n){n=+n||0;if(n===0)return "0.0B";if(n<1024)return n+"B";if(n<1048576)return (n/1024).toFixed(1)+"K";if(n<1073741824)return (n/1048576).toFixed(1)+"M";return (n/1073741824).toFixed(2)+"G";}
-async function openStats(kind){
- // 长按任一开关同时显示 SSH+TS 两组统计；弹窗居中显示，先显缓存秒开、后台刷新
- const build=m=>{
+function shortReason(x){let s=String(x||"").split("（")[0].trim();if(!s||s==="无记录")return "";
+ if(/进程消失/.test(s))return "进程消失";
+ if(/守护/.test(s))return "守护拉起";
+ if(/重启/.test(s))return "重启拉起";
+ if(/开机|自启/.test(s))return "开机启动";
+ if(/手动|面板|开关/.test(s)&&/关|停/.test(s))return "手动关闭";
+ if(/手动|面板|开关/.test(s))return "手动开启";
+ if(/崩溃/.test(s))return "崩溃";
+ if(/被杀|信号/.test(s))return "被系统杀";
+ s=s.split(/[，。；：:、]/)[0].trim();return s.length>8?s.slice(0,8):s;}
+// 主页下方统计区：ctl stats 直接渲染，SSH/TS 两组精简对照
+function updSshRate(rx,tx){const now=Date.now();
+ if(sshRatePrev&&now>sshRatePrev.t&&rx>=sshRatePrev.rx&&tx>=sshRatePrev.tx){
+  const dt=(now-sshRatePrev.t)/1000;
+  sshRate={rx:(rx-sshRatePrev.rx)/dt,tx:(tx-sshRatePrev.tx)/dt};
+ }else if(sshRatePrev&&(rx<sshRatePrev.rx||tx<sshRatePrev.tx)){sshRate={rx:null,tx:null};}
+ sshRatePrev={t:now,rx:rx,tx:tx};
+ const a=document.getElementById("hsSshRxRate"),b=document.getElementById("hsSshTxRate");
+ if(a)a.textContent=sshRate.rx==null?"--":fmtBytes(Math.round(sshRate.rx))+"/s";
+ if(b)b.textContent=sshRate.tx==null?"--":fmtBytes(Math.round(sshRate.tx))+"/s";
+}
+function renderHomeStats(m){
+ const el=document.getElementById("homeStats");if(!el||!m)return;
+ const _cc=document.getElementById("sshConnCnt");if(_cc&&m.ssh_conns!=null)_cc.textContent=m.ssh_conns;
+ el.innerHTML=buildStats(m);
+}
+// 认证/设备类型分别点圆环弹：成功率→认证，在线率→设备类型
+function openAuthInfo(){openDlg("认证",'<div id="authSlot"></div>',"narrowdlg");const a=document.querySelector(".authfail"),sl=document.getElementById("authSlot");if(a&&sl)sl.appendChild(a);}
+function openDevInfo(){openDlg("设备类型",'<div id="devSlot"></div>',"narrowdlg");const d=document.querySelector(".tsdev"),sl=document.getElementById("devSlot");if(d&&sl)sl.appendChild(d);}
+document.getElementById("homeStats").addEventListener("click",e=>{const r=e.target.closest(".lp-ring[data-ring]");if(!r)return;if(r.dataset.ring==="ssh")openAuthInfo();else openDevInfo();});
+// 统计内容直接显示在功能区：原长按弹窗的精简内容与排版，不弹窗、不长按
+function buildStats(m){
  const num=v=>{const n=parseFloat(v);return isNaN(n)?0:n;};
  function section(k){
   let rows,cats,rate,rateLabel,ringColor,title;
   if(k==="ts"){
    const on=num(m.ts_peers_online),tot=num(m.ts_peers_total);
-   title="TS";rate=tot?Math.round(on/tot*100):0;rateLabel="在线率";ringColor="#28b463";
-   rows=[["状态",st.ts_backend||"--"],["尾网 IP",st.ts_ip],["节点名",(st.ts_hostname||"").split(".")[0]],
-    ["运行时长",fmtUp(m.ts_uptime)],["在线设备",(m.ts_peers_online||"--")+" / "+(m.ts_peers_total||"--")],
-    ["接收流量",fmtBytes(m.ts_rx)],["发送流量",fmtBytes(m.ts_tx)],
-    ["Serve 条数",m.ts_serve],["内存",m.ts_rss_kb?Math.round(m.ts_rss_kb/1024)+"M":"--"],["版本",m.ts_version]];
-   cats=[["在线",on,"#28b463"],["离线",Math.max(0,tot-on),"#8fa3ba"],["Serve",num(m.ts_serve),"#0a84ff"],["设备",tot,"#8e44ec"]];
+   title="TS";rate=tot?Math.round(on/tot*100):0;rateLabel="在线率";ringColor="var(--md-success)";
+   rows=[["在线设备",(m.ts_peers_online||"--")+" / "+(m.ts_peers_total||"--")],
+    ["接收 / 发送",fmtBytes(m.ts_rx)+" / "+fmtBytes(m.ts_tx)],
+    ["内存",m.ts_rss_kb?Math.round(m.ts_rss_kb/1024)+"M":"--"],
+    ["运行时长",m.ts_uptime?fmtUp(m.ts_uptime):"--"],
+    ["Serve 映射",(m.ts_serve==null?"--":m.ts_serve+" 条")],
+    ["版本",m.ts_version||"--"],
+    ["存储",(m.sys_store_pct?m.sys_store_pct+" · 余 "+(m.sys_store_avail_gb||"--")+"G":"--")],
+    ["上次停止",fmtStopTime(m.ts_last_stop_time)+(shortReason(m.ts_last_stop_reason)?" · "+shortReason(m.ts_last_stop_reason):"")]];
+   cats=[["在线",on,"var(--md-success)"],["离线",Math.max(0,tot-on),"var(--md-neutral)"],["接入",num(m.ts_serve),"var(--md-primary)"],["设备",tot,"var(--md-tertiary)"]];
   }else{
    const ok=num(m.ssh_logins),fail=num(m.ssh_auth_fail);
-   title="SSH";rate=(ok+fail)?Math.round(ok/(ok+fail)*100):0;rateLabel="登录成功率";ringColor="#0aa6a6";
-   rows=[["状态",st.running==="1"?"运行中":"已停止"],["端口",st.port],
-    ["运行时长",fmtUp(m.ssh_uptime)],["当前连接",m.ssh_conns],
-    ["累计登录",m.ssh_logins],["认证失败",m.ssh_auth_fail],
-    ["最近登录",m.ssh_last_login],["授权公钥",m.ssh_keys],
-    ["内存",m.ssh_rss_kb?Math.round(m.ssh_rss_kb/1024)+"M":"--"]];
-   cats=[["登录",ok,"#0aa6a6"],["失败",fail,"#ff3b30"],["连接",num(m.ssh_conns),"#0a84ff"],["公钥",num(m.ssh_keys),"#ff7a00"]];
+   title="SSH";rate=(ok+fail)?Math.round(ok/(ok+fail)*100):0;rateLabel="成功率";ringColor="var(--md-primary)";
+   rows=[["当前连接",m.ssh_conns],
+    ["登录 / 失败",(m.ssh_logins==null?"--":m.ssh_logins)+" / "+(m.ssh_auth_fail==null?"--":m.ssh_auth_fail)],
+    ["速率",'↓ <span id="hsSshRxRate">'+(sshRate.rx==null?"--":fmtBytes(Math.round(sshRate.rx))+"/s")+'</span> ↑ <span id="hsSshTxRate">'+(sshRate.tx==null?"--":fmtBytes(Math.round(sshRate.tx))+"/s")+"</span>",1],
+    ["内存",m.ssh_rss_kb?Math.round(m.ssh_rss_kb/1024)+"M":"--"],
+    ["运行时长",m.ssh_uptime?fmtUp(m.ssh_uptime):"--"],
+    ["授权公钥",(m.ssh_keys==null?"--":m.ssh_keys+" 把")],
+    ["最近登录",m.ssh_last_login?fmtUtcLog(m.ssh_last_login):"--"],
+    ["上次停止",fmtStopTime(m.ssh_last_stop_time)+(shortReason(m.ssh_last_stop_reason)?" · "+shortReason(m.ssh_last_stop_reason):"")]];
+   cats=[["登录",ok,"var(--md-primary)"],["失败",fail,"var(--md-error)"],["连接",num(m.ssh_conns),"var(--md-primary)"],["公钥",num(m.ssh_keys),"var(--md-warning)"]];
   }
   const max=Math.max(1,...cats.map(c=>c[1]));
-  const bars=cats.map(c=>'<div class="lp-bar-col"><div class="lp-bar" style="height:'+Math.max(3,Math.round(c[1]/max*38))+'px;background:'+c[2]+'"></div></div>').join("");
-  const labels=cats.map(c=>"<span>"+c[0]+"</span>").join("");
+  const bars=cats.map(c=>'<div class="lp-bar-col"><div class="lp-bar" style="height:'+Math.max(3,Math.round(c[1]/max*26))+'px;background:'+c[2]+'"></div></div>').join("");
+  const labels=cats.map(c=>"<span>"+esc(c[0])+"</span>").join("");
   const C=2*Math.PI*42,off=C*(1-rate/100);
-  const list=rows.map(x=>'<div class="lp-row"><span>'+esc(x[0])+'</span><b>'+esc(x[1]===""||x[1]==null?"--":x[1])+'</b></div>').join("");
+  const list=rows.map(x=>'<div class="lp-row"><span>'+esc(x[0])+'</span><b>'+(x[2]?x[1]:esc(x[1]===""||x[1]==null?"--":x[1]))+'</b></div>').join("");
   return '<div class="lp-sec"><div class="lp-sec-title">'+title+'</div><div class="lp-wrap"><div class="lp-list">'+list+'</div>'
-   +'<div class="lp-visual"><div class="lp-ring"><svg viewBox="0 0 104 104"><circle class="ring-bg" cx="52" cy="52" r="42"/>'
+   +'<div class="lp-visual"><div class="lp-ring" data-ring="'+k+'"><svg viewBox="0 0 104 104"><circle class="ring-bg" cx="52" cy="52" r="42"/>'
    +'<circle class="ring-fg" cx="52" cy="52" r="42" stroke="'+ringColor+'" stroke-dasharray="'+C.toFixed(1)+'" stroke-dashoffset="'+off.toFixed(1)+'"/></svg>'
    +'<div class="lp-ring-num">'+rate+'%<small>'+rateLabel+'</small></div></div>'
    +'<div class="lp-bars">'+bars+'</div><div class="lp-bar-labels">'+labels+'</div></div></div></div>';
  }
- const sshMb=num(m.ssh_rss_kb)/1024,tsMb=num(m.ts_rss_kb)/1024,totalMb=sshMb+tsMb;
- const rx=num(m.ts_rx),tx=num(m.ts_tx);
- const total='<div class="lp-total"><span>共占用内存</span><b>'+(totalMb?Math.round(totalMb)+"M":"--")+'</b><small><i>SSH</i><em>'+(sshMb?Math.round(sshMb)+"M":"--")+'</em><u>+</u><i>TS</i><em>'+(tsMb?Math.round(tsMb)+"M":"--")+'</em></small></div>'
-  +'<div class="lp-total"><span>总流量</span><b>'+fmtBytes(rx+tx)+'</b><small><i>接收</i><em>'+fmtBytes(rx)+'</em><u>+</u><i>发送</i><em>'+fmtBytes(tx)+'</em></small></div>'
-  +'<div class="lp-total"><span>CPU 负载</span><b>'+(m.sys_load1||"--")+"/"+(m.sys_ncpu||"?")+'</b><small><i>压力</i><em>'+(m.sys_cpu_psi?num(m.sys_cpu_psi).toFixed(1)+"%":"--")+'</em><u>·</u><i>存储</i><em>'+(m.sys_store_pct||"--")+'</em></small></div>';
- return '<div class="lp-dual">'+section("ssh")+section("ts")+total+'</div>';
- };
- const cached=freshStatsCache();
- openDlg("SSH · TS 统计",cached?build(cached):'<div class="lp-loading">加载中…</div>',"statglass");
- const m=await fetchStats();
- const body=document.getElementById("dlgBody");
- if(m&&body&&document.getElementById("mask").classList.contains("show")&&document.getElementById("dlgTitle").textContent==="SSH · TS 统计")body.innerHTML=build(m);
+ return '<div class="lp-dual">'+section("ssh")+section("ts")+'</div>';
 }
-function bindLongPress(id,kind){
- const el=document.getElementById(id);if(!el)return;
- // 绑整行（标签文字+开关），此前只绑开关小圆、按文字只触发选字复制
- const row=el.closest(".row")||el;
- let timer=null,preTimer=null,sx=0,sy=0,suppressUntil=0;
- const point=e=>e.touches&&e.touches[0]?e.touches[0]:e;
- const cancel=()=>{if(timer){clearTimeout(timer);timer=null;}if(preTimer){clearTimeout(preTimer);preTimer=null;}};
- const start=e=>{
-  if(timer)return; // pointerdown 与 touchstart 去重
-  const p=point(e);sx=p.clientX||0;sy=p.clientY||0;
-  try{const s=window.getSelection&&window.getSelection();if(s)s.removeAllRanges();}catch(err){}
-  try{if(e.pointerId!=null&&row.setPointerCapture)row.setPointerCapture(e.pointerId);}catch(err){}
-  prefetchStats();
-  timer=setTimeout(()=>{
-   timer=null;suppressUntil=Date.now()+1200;
-   try{if(navigator.vibrate)navigator.vibrate(15);}catch(err){}
-   try{const s=window.getSelection&&window.getSelection();if(s)s.removeAllRanges();}catch(err){}
-   openStats(kind);
-  },350);
- };
- const move=e=>{
-  if(!timer)return;const p=point(e);
-  if(Math.abs((p.clientX||0)-sx)>12||Math.abs((p.clientY||0)-sy)>12)cancel();
- };
- row.addEventListener("pointerdown",start);
- row.addEventListener("touchstart",start,{passive:true});
- row.addEventListener("pointermove",move);
- row.addEventListener("touchmove",move,{passive:true});
- ["pointerup","pointercancel","touchend","touchcancel"].forEach(ev=>row.addEventListener(ev,cancel));
- row.addEventListener("click",e=>{
-  if(Date.now()<suppressUntil){e.stopImmediatePropagation();e.stopPropagation();e.preventDefault();}
- },true);
- row.addEventListener("contextmenu",e=>{e.preventDefault();e.stopPropagation();});
- row.addEventListener("selectstart",e=>e.preventDefault());
-}
+window.restartSvc=async kind=>{
+ closeDlg();
+ if(kind==="ts"){const r=await exec(CTL+" ts-restart",30000);toast(parseKV(r.out).ok==="1"?"尾网重启中…":"重启失败，看尾网日志");setTimeout(refresh,4000);}
+ else{const r=await exec(CTL+" restart",30000);toast(parseKV(r.out).running==="1"?"SSH 已重启":"重启失败，看日志");await refresh();}
+};
 document.addEventListener("contextmenu",e=>{
  if(!e.target.closest("input,textarea"))e.preventDefault();
 });
 document.addEventListener("selectstart",e=>{
  if(!e.target.closest("input,textarea"))e.preventDefault();
 });
-bindLongPress("swEnabledHome","ssh");
-bindLongPress("swTs","ts");
+document.getElementById("sshIcon").onclick=openSshInfo;
+document.getElementById("tsIcon").onclick=openTsInfo;
 // ---- TS 卡下方：在线设备简列 / Serve / 流量 / 直连中继（真实数据）----
 
 // ---- 接入红绿灯+计时（仿通用转发）：黄=未接入/空闲 红=接入<2秒 绿=正常接入 ----
 const tlSt={ssh:{active:false,since:0,phase:"yellow"},serve:{active:false,since:0,phase:"yellow"}};
 let tlPersist={};try{tlPersist=JSON.parse(localStorage.getItem("ts_ssh_tl")||"{}")||{};}catch(e){}
-let peerNames={},serveLastAccess="",lastAccess={ssh:{conns:0,peers:"",idle:-1},serve:{conns:0,peers:"",idle:-1}},sshLastLogin="";
+let peerNames={},peerConn={},serveLastAccess="",lastAccess={ssh:{conns:0,peers:"",idle:-1},serve:{conns:0,peers:"",idle:-1}},sshLastLogin="";
 function tlDur(ms){const sec=Math.max(0,Math.round(ms/1000));if(sec<60)return sec+"s";
  if(sec<3600)return Math.floor(sec/60)+"m"+String(sec%60).padStart(2,"0")+"s";
  return Math.floor(sec/3600)+"h"+String(Math.floor(sec%3600/60)).padStart(2,"0")+"m";}
@@ -1808,31 +2130,44 @@ function tlPhase(key,active){const now=Date.now(),st=tlSt[key];
   if(tlPersist[key]!==st.since){tlPersist[key]=st.since;try{localStorage.setItem("ts_ssh_tl",JSON.stringify(tlPersist));}catch(e){}}}
  else if(st.active||tlPersist[key]){st.active=false;delete tlPersist[key];try{localStorage.setItem("ts_ssh_tl",JSON.stringify(tlPersist));}catch(e){}}
  st.phase=!st.active?"yellow":((now-st.since)<2000?"red":"green");return st;}
-function setTl(id,timerId,st){const el=document.getElementById(id),tm=document.getElementById(timerId);if(!el)return;
- el.className="tl tl-"+st.phase;el.title=st.phase==="red"?"接入中":st.phase==="green"?"正常接入":"未接入";
- if(tm)tm.textContent=st.active?("已接入 "+tlDur(Date.now()-st.since)):"";}
+function setTl(id,st){const el=document.getElementById(id);if(!el)return;
+ el.className="tl tl-stat tl-"+st.phase;el.removeAttribute("title");}
+function shortTime(v){const m=String(v||"").match(/^\d{4}-(\d{2}-\d{2})[ T](\d{2}:\d{2})/);return m?(m[1]+" "+m[2]):String(v||"");}
+// ssh.log 时间是 UTC，显示前转本地（认证失败/最近登录与认证弹窗口径一致）
+function fmtUtcLog(v){const s=String(v||"");let m=s.match(/^(\d{4})[\/-](\d{2})[\/-](\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/);let y,mo,d,hh,mi,se=0;
+ if(m){y=+m[1];mo=+m[2];d=+m[3];hh=+m[4];mi=+m[5];se=+(m[6]||0);}
+ else{m=s.match(/^(\d{2})[\/-](\d{2}) (\d{2}):(\d{2})/);if(!m)return s;y=new Date().getFullYear();mo=+m[1];d=+m[2];hh=+m[3];mi=+m[4];}
+ const dt=new Date(Date.UTC(y,mo-1,d,hh,mi,se)),p=n=>String(n).padStart(2,"0");
+ return p(dt.getMonth()+1)+"-"+p(dt.getDate())+" "+p(dt.getHours())+":"+p(dt.getMinutes());}
+function fmtAuthRow(v){const s=String(v||"");const m=s.match(/^(\d{4}\/\d{2}\/\d{2} \d{2}:\d{2}:\d{2}|\d{2}\/\d{2} \d{2}:\d{2})\s*(.*)$/);
+ return m?fmtUtcLog(m[1])+(m[2]?" "+m[2]:""):s;}
 function renderAccess(){
  const a=lastAccess.ssh;
- const _dev=document.getElementById("stDev");if(_dev)_dev.textContent=(a.peers||"").split(",").filter(Boolean).length;
- if(a.rx!=null)document.getElementById("sshRx").textContent=fmtBytes(a.rx);
- if(a.tx!=null)document.getElementById("sshTx").textContent=fmtBytes(a.tx);const actA=a.conns>0&&a.idle>=0&&a.idle<=15000,stA=tlPhase("ssh",actA);
+ const actA=a.conns>0&&a.idle>=0&&a.idle<=15000,stA=tlPhase("ssh",actA);
  const who=(a.peers||"").split(",").filter(Boolean).map(ip=>peerNames[ip]||ip).join("、");
- document.getElementById("sshAccess").innerHTML=actA?(who?("<b>"+esc(who)+" → 本机</b> · 当前连接 "+a.conns):("当前连接 "+a.conns))
-  :(a.conns>0?(who?("<b>"+esc(who)+" → 本机</b> · 空闲存活 "+a.conns):("空闲存活 "+a.conns))
-  :("未接入"+(sshLastLogin&&sshLastLogin!=="--"?(" · 上次 "+esc(sshLastLogin)):"")));
- setTl("sshTl","sshTimer",stA);
+ const _cc=document.getElementById("sshConnCnt");if(_cc)_cc.textContent=a.known?a.conns:"--";
+ const _sa=document.getElementById("sshAccess");
+ _sa.textContent=actA?(who?(who+(a.conns>1?" · "+a.conns+" 连接":"")):("当前连接 "+a.conns))
+  :(a.conns>0?(who?(who+" · 空闲"):("空闲存活 "+a.conns)):"未接入");
+ _sa.removeAttribute("title");
+ _sa.classList.toggle("on",actA||a.conns>0);
+ setTl("sshTl",stA);
  const v=lastAccess.serve,actV=v.conns>0&&v.idle>=0&&v.idle<=15000,stV=tlPhase("serve",actV);
  const whoV=(v.peers||"").split(",").filter(Boolean).map(ip=>peerNames[ip]||ip).join("、");
- document.getElementById("serveAccess").innerHTML=actV?(whoV?("<b>"+esc(whoV)+" → 本机</b> · 当前连接 "+v.conns):("当前连接 "+v.conns))
-  :(v.conns>0?(whoV?("<b>"+esc(whoV)+" → 本机</b> · 空闲存活 "+v.conns):("空闲存活 "+v.conns)):("未接入"+(serveLastAccess?(" · 上次 "+esc(serveLastAccess)):"")));
- setTl("serveTl","serveTimer",stV);
+ const _va=document.getElementById("serveAccess");
+ _va.textContent=actV?(whoV?(whoV+(v.conns>1?" · "+v.conns+" 连接":"")):("当前连接 "+v.conns))
+  :(v.conns>0?(whoV?(whoV+" · 空闲"):("空闲存活 "+v.conns)):(serveLastAccess?("上次 "+shortTime(serveLastAccess)):"未接入"));
+ _va.removeAttribute("title");
+ _va.classList.toggle("on",actV||v.conns>0);
+ setTl("serveTl",stV);
 }
 let connsBusy=false;
 async function loadConns(){if(connsBusy)return;connsBusy=true;
  try{const r=await exec(CTL+" conns",15000),m=parseKV(r.out||"");
-  lastAccess={ssh:{conns:+m.ssh_conns||0,peers:m.ssh_peers||"",idle:m.ssh_idle_ms==null?-1:+m.ssh_idle_ms,rx:+m.ssh_rx||0,tx:+m.ssh_tx||0},
+  lastAccess={ssh:{known:m.ssh_conns!=null,conns:+m.ssh_conns||0,peers:m.ssh_peers||"",idle:m.ssh_idle_ms==null?-1:+m.ssh_idle_ms,rx:+m.ssh_rx||0,tx:+m.ssh_tx||0},
               serve:{conns:+m.serve_conns||0,peers:m.serve_peers||"",idle:m.serve_idle_ms==null?-1:+m.serve_idle_ms}};
   if(m.serve_last_access)serveLastAccess=m.serve_last_access;
+  if(m.ssh_rx!=null)updSshRate(+m.ssh_rx||0,+m.ssh_tx||0);
   renderAccess();}catch(e){}
  connsBusy=false;}
 setInterval(()=>{if(document.hidden)return;let flip=false;
@@ -1846,15 +2181,27 @@ function applyExtra(x){
  document.getElementById("tsConnSum").textContent=x.sum;
  document.getElementById("tsMiniPeers").innerHTML=x.peers;
  document.querySelectorAll("#tsMiniPeers .minip[data-ip]").forEach(e=>e.onclick=()=>copyText(e.dataset.ip));
- const more=document.getElementById("tsMorePeers");if(more)more.onclick=()=>showTab("devices");
- document.getElementById("tsServeCnt").textContent=x.serveCnt;
- document.getElementById("tsServeList").innerHTML=x.serve;
  document.getElementById("sshAuthFail").textContent=x.fail;
- document.getElementById("sshListen").textContent=maskListen(x.listen);
+ {const _n=parseInt(x.fail,10),_p=document.getElementById("afPulse"),_t=document.getElementById("afTitle"),_sb=document.getElementById("afSub");
+  if(_p)_p.className="af-pulse"+(isNaN(_n)?"":_n>0?" bad":" on");
+  if(_t)_t.textContent=isNaN(_n)?"认证信息":_n>0?"认证失败":"认证正常";
+  if(_sb)_sb.textContent=isNaN(_n)?"最近两次失败原因":_n>0?"最近两次失败原因":"暂无认证失败记录";}
+ const _r1=document.getElementById("sshAuthR1"),_r2=document.getElementById("sshAuthR2");
+ if(_r1)_r1.textContent=x.authR1?fmtAuthRow(x.authR1):"无记录";
+ if(_r2)_r2.textContent=x.authR2?fmtAuthRow(x.authR2):"无记录";
+ {const fmtLogin=v=>{const p=String(v||"").split("|");if(p.length<2||!p[0])return"无记录";
+   const m=p[0].match(/^(\d{4})\/(\d{2})\/(\d{2}) (\d{2}):(\d{2}):(\d{2})$/);let t=p[0];
+   if(m){const d=new Date(Date.UTC(+m[1],+m[2]-1,+m[3],+m[4],+m[5],+m[6]));
+    t=String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")+" "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");}
+   const who=(x.peerNames&&x.peerNames[p[1]])||p[1];
+   const how=p[2]==="pubkey"?"公钥":p[2]==="password"?"密码":"";
+   return t+" · "+who+(how?" · "+how:"");};
+  const _l1=document.getElementById("sshLoginR1"),_l2=document.getElementById("sshLoginR2");
+  if(_l1)_l1.textContent=fmtLogin(x.loginR1);
+  if(_l2)_l2.textContent=fmtLogin(x.loginR2);}
  if(x.peerNames)peerNames=x.peerNames;
+ if(x.peerConn)peerConn=x.peerConn;
  if(x.access){lastAccess=x.access;sshLastLogin=x.last||"";serveLastAccess=x.serveLast||serveLastAccess;renderAccess();}
- document.getElementById("tsRx").textContent=x.rx;
- document.getElementById("tsTx").textContent=x.tx;
  if(x.sys&&Date.now()-cpuCacheAt>25000)applyCpuSys({sys_cpu_psi:x.sys.psi,sys_load1:x.sys.load,sys_ncpu:x.sys.ncpu,sys_bat_temp_c:x.sys.batT,sys_cpu_temp_c:x.sys.cpuT});
 }
 try{const ex=JSON.parse(localStorage.getItem("ts_ssh_extra")||"null");if(ex)applyExtra(ex);}catch(e){}
@@ -1885,15 +2232,14 @@ async function loadTsExtra(){
     return '<div class="minip" data-ip="'+esc(x.ip)+'"><span class="dot on"></span><span class="mn">'+esc(x.name)+' <small class="mt">'+esc(_os)+'</small></span><span class="mi">'+esc(x.ip)+'</span><span class="mc'+(relayed?" relay":"")+'">'+esc(label)+'</span></div>';
    }).join("")
     :'<div class="empty">暂无在线设备</div>',
-   serveCnt:maps.length?maps.length+" 条":"",
-   serve:maps.length?maps.slice(0,6).map(m=>{const a=m.split(" → ");return a.length>1?"<span><i class=\"sp\">"+esc(a[0])+"</i><i class=\"sa\">→</i><i class=\"st\">"+esc(a.slice(1).join(" → "))+"</i></span>":"<span>"+esc(m)+"</span>";}).join(""):"<span>无 Serve 映射</span>",
+   authR1:m.ssh_auth_r1||"",authR2:m.ssh_auth_r2||"",loginR1:m.ssh_login_r1||"",loginR2:m.ssh_login_r2||"",
    conns:m.ssh_conns!=null?m.ssh_conns:"--",
    fail:m.ssh_auth_fail!=null?m.ssh_auth_fail:"--",
    last:m.ssh_last_login||"--",
    serveLast:m.serve_last_access||"",
-   listen:st.bind_all==="1"?("0.0.0.0:"+(st.port||"2222")):("127.0.0.1:"+(st.port||"2222")+(st.ts_ip?" · "+st.ts_ip+":"+(st.port||"2222"):"")),
    peerNames:Object.fromEntries(allPeers.map(x=>[x.ip,x.name])),
-   access:{ssh:{conns:+m.ssh_conns||0,peers:m.ssh_peers||"",idle:m.ssh_idle_ms==null?-1:+m.ssh_idle_ms,rx:+m.ssh_rx||0,tx:+m.ssh_tx||0},
+   peerConn:Object.fromEntries(allPeers.map(x=>[x.ip,x.conn])),
+   access:{ssh:{known:m.ssh_conns!=null,conns:+m.ssh_conns||0,peers:m.ssh_peers||"",idle:m.ssh_idle_ms==null?-1:+m.ssh_idle_ms,rx:+m.ssh_rx||0,tx:+m.ssh_tx||0},
            serve:{conns:+m.serve_conns||0,peers:m.serve_peers||"",idle:m.serve_idle_ms==null?-1:+m.serve_idle_ms}},
    sys:{pct:m.sys_store_pct||"",avail:m.sys_store_avail_gb||"",psi:m.sys_cpu_psi||"",load:m.sys_load1||"",ncpu:m.sys_ncpu||"",batT:m.sys_bat_temp_c||"",cpuT:m.sys_cpu_temp_c||""},
    rx:fmtBytes(m.ts_rx),tx:fmtBytes(m.ts_tx)

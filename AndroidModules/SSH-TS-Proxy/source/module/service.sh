@@ -38,6 +38,7 @@ if ! acquire_lock; then
 fi
 trap 'rm -rf "$LOCK"' EXIT INT TERM
 
+mkdir -p "$ROOT/logs"; echo "$(date '+%F %T') [事件] 守护 启动：模式=$MODE" >> "$ROOT/logs/events.log"
 echo "$(date '+%F %T') daemon start mode=$MODE boot_completed=$(getprop sys.boot_completed) ce_available=$(getprop sys.user.0.ce_available)"
 if [ "$MODE" != "bfu" ]; then
   while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 5; done
@@ -62,7 +63,7 @@ while true; do
     P=$(cat "$DATA/ssh.pid" 2>/dev/null)
     if [ "$EN" = "1" ] && { [ -z "$P" ] || ! tr '\0' ' ' < "/proc/$P/cmdline" 2>/dev/null | grep -q sshgw; }; then
       echo "$(date '+%F %T') starting sshgw ce_available=$(getprop sys.user.0.ce_available)"
-      sh "$MODDIR/ctl.sh" start >/dev/null 2>&1
+      GW_START_REASON="守护检测到 sshgw 不在，自动拉起" sh "$MODDIR/ctl.sh" start >/dev/null 2>&1
     fi
   fi
   # Tailscale 守护：开关开且（已过开机或自启开）时保活 tailscaled
@@ -71,7 +72,7 @@ while true; do
     TP=$(cat "$ROOT/ts/run/tailscaled.pid" 2>/dev/null)
     if [ -z "$TP" ] || ! tr '\0' ' ' < "/proc/$TP/cmdline" 2>/dev/null | grep -q tailscaled; then
       echo "$(date '+%F %T') starting tailscaled"
-      sh "$MODDIR/ctl.sh" ts-start >/dev/null 2>&1
+      TS_START_REASON="守护检测到 tailscaled 不在，自动拉起" sh "$MODDIR/ctl.sh" ts-start >/dev/null 2>&1
     fi
   fi
   # Taildrop 自动接收：解锁后且开关开时，每轮把收件箱文件落到 Download

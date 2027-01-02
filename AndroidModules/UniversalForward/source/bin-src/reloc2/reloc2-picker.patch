@@ -1,0 +1,843 @@
+diff --git a/settings.go b/settings.go
+index 45799ef..1c18c36 100644
+--- a/settings.go
++++ b/settings.go
+@@ -8,8 +8,10 @@ import (
+ 	"log"
+ 	"math"
+ 	"net/http"
++	"net/url"
+ 	"os"
+ 	"path/filepath"
++	"regexp"
+ 	"strconv"
+ 	"strings"
+ 	"sync"
+@@ -22,12 +24,21 @@ import (
+ // suffix produced by wloc-settings.js regardless of the host timezone.
+ var utcPlus8 = time.FixedZone("UTC+8", 8*60*60)
+ 
++type favorite struct {
++	Name         string  `json:"name"`
++	Longitude    float64 `json:"longitude"`
++	Latitude     float64 `json:"latitude"`
++	Accuracy     int     `json:"accuracy"`
++	RandomRadius float64 `json:"randomRadius"`
++}
++
+ type targetState struct {
+-	Longitude    *float64 `json:"longitude"`
+-	Latitude     *float64 `json:"latitude"`
+-	Accuracy     int      `json:"accuracy"`
+-	RandomRadius float64  `json:"randomRadius"`
+-	UpdatedAt    string   `json:"updatedAt,omitempty"`
++	Longitude    *float64   `json:"longitude"`
++	Latitude     *float64   `json:"latitude"`
++	Accuracy     int        `json:"accuracy"`
++	RandomRadius float64    `json:"randomRadius"`
++	UpdatedAt    string     `json:"updatedAt,omitempty"`
++	Favorites    []favorite `json:"favorites,omitempty"`
+ }
+ 
+ type stateStore struct {
+@@ -62,9 +73,28 @@ func (s *stateStore) load() {
+ 		s.logf("[RELOC] 解析状态文件 %s 失败: %v", s.path, err)
+ 		return
+ 	}
++	// 收藏地点独立保留：坐标无效/透传时也不能丢收藏
++	favs := st.Favorites[:0]
++	for _, f := range st.Favorites {
++		f.Name = strings.TrimSpace(f.Name)
++		if f.Name == "" || math.IsNaN(f.Latitude) || math.IsNaN(f.Longitude) ||
++			f.Latitude < -90 || f.Latitude > 90 || f.Longitude < -180 || f.Longitude > 180 {
++			continue
++		}
++		if f.Accuracy <= 0 {
++			f.Accuracy = 25
++		}
++		if f.RandomRadius < 0 || math.IsNaN(f.RandomRadius) {
++			f.RandomRadius = 0
++		}
++		favs = append(favs, f)
++	}
++	st.Favorites = favs
+ 	if st.Latitude == nil || st.Longitude == nil ||
+ 		math.IsNaN(*st.Latitude) || math.IsNaN(*st.Longitude) ||
+ 		*st.Latitude < -90 || *st.Latitude > 90 || *st.Longitude < -180 || *st.Longitude > 180 {
++		st.Latitude, st.Longitude = nil, nil
++		s.state = st
+ 		return
+ 	}
+ 	if st.Accuracy <= 0 {
+@@ -142,10 +172,83 @@ func (s *stateStore) Save(lon, lat float64, acc int, radius *float64) error {
+ func (s *stateStore) Clear() error {
+ 	s.mu.Lock()
+ 	defer s.mu.Unlock()
+-	s.state = targetState{}
++	favs := s.state.Favorites
++	s.state = targetState{Favorites: favs}
++	return s.persistLocked()
++}
++
++func (s *stateStore) Favorites() []favorite {
++	s.mu.RLock()
++	defer s.mu.RUnlock()
++	out := make([]favorite, len(s.state.Favorites))
++	copy(out, s.state.Favorites)
++	return out
++}
++
++func (s *stateStore) FavSave(f favorite) error {
++	f.Name = strings.TrimSpace(f.Name)
++	if f.Name == "" || len([]rune(f.Name)) > 40 {
++		return errors.New("收藏名为空或太长")
++	}
++	if math.IsNaN(f.Longitude) || math.IsNaN(f.Latitude) || f.Latitude < -90 || f.Latitude > 90 || f.Longitude < -180 || f.Longitude > 180 {
++		return errors.New("坐标超出范围")
++	}
++	if f.Accuracy <= 0 {
++		f.Accuracy = 25
++	}
++	if f.RandomRadius < 0 || math.IsNaN(f.RandomRadius) {
++		f.RandomRadius = 0
++	}
++	s.mu.Lock()
++	defer s.mu.Unlock()
++	for i := range s.state.Favorites {
++		if s.state.Favorites[i].Name == f.Name {
++			s.state.Favorites[i] = f
++			return s.persistLocked()
++		}
++	}
++	if len(s.state.Favorites) >= 50 {
++		return errors.New("收藏已满（50）")
++	}
++	s.state.Favorites = append(s.state.Favorites, f)
+ 	return s.persistLocked()
+ }
+ 
++func (s *stateStore) FavDelete(name string) error {
++	name = strings.TrimSpace(name)
++	s.mu.Lock()
++	defer s.mu.Unlock()
++	for i := range s.state.Favorites {
++		if s.state.Favorites[i].Name == name {
++			s.state.Favorites = append(s.state.Favorites[:i], s.state.Favorites[i+1:]...)
++			return s.persistLocked()
++		}
++	}
++	return errors.New("没有这个收藏")
++}
++
++func (s *stateStore) FavUse(name string) (favorite, error) {
++	name = strings.TrimSpace(name)
++	s.mu.RLock()
++	var found *favorite
++	for i := range s.state.Favorites {
++		if s.state.Favorites[i].Name == name {
++			f := s.state.Favorites[i]
++			found = &f
++			break
++		}
++	}
++	s.mu.RUnlock()
++	if found == nil {
++		return favorite{}, errors.New("没有这个收藏")
++	}
++	r := found.RandomRadius
++	if err := s.Save(found.Longitude, found.Latitude, found.Accuracy, &r); err != nil {
++		return favorite{}, err
++	}
++	return *found, nil
++}
++
+ func (s *stateStore) persistLocked() error {
+ 	if s.path == "" {
+ 		return nil
+@@ -233,6 +336,56 @@ func (s *stateStore) settingsJSON(r *http.Request) ([]byte, string) {
+ 		}
+ 		s.logf("[RELOC] 已清除坐标，恢复真实定位（透传模式）")
+ 		return respond(map[string]any{"success": true}), ""
++	case "import-apple", "import":
++		res, err := s.importSharedLink(q.Get("url"))
++		if err != nil {
++			return respond(map[string]any{"success": false, "error": err.Error()}), ""
++		}
++		s.logf("[RELOC] 分享导入已储存: %s lon=%.6f lat=%.6f", res.Name, res.Longitude, res.Latitude)
++		return respond(map[string]any{"success": true, "name": res.Name, "longitude": res.Longitude, "latitude": res.Latitude, "lon": res.Longitude, "lat": res.Latitude, "accuracy": 25, "converted": res.Converted, "favorites": s.Favorites()}), ""
++	case "resolve-apple":
++		final, err := resolveAppleLink(q.Get("url"))
++		if err != nil {
++			return respond(map[string]any{"success": false, "error": err.Error()}), ""
++		}
++		return respond(map[string]any{"success": true, "url": final}), ""
++	case "fav-list":
++		favs := s.Favorites()
++		if favs == nil {
++			favs = []favorite{}
++		}
++		return respond(map[string]any{"success": true, "favorites": favs}), ""
++	case "fav-del":
++		if err := s.FavDelete(q.Get("name")); err != nil {
++			return respond(map[string]any{"success": false, "error": err.Error()}), ""
++		}
++		return respond(map[string]any{"success": true, "favorites": s.Favorites()}), ""
++	case "fav-use":
++		f, err := s.FavUse(q.Get("name"))
++		if err != nil {
++			return respond(map[string]any{"success": false, "error": err.Error()}), ""
++		}
++		s.logf("[RELOC] 已切换到收藏地点 %s", f.Name)
++		return respond(map[string]any{"success": true, "name": f.Name, "longitude": f.Longitude, "latitude": f.Latitude, "accuracy": f.Accuracy, "randomRadius": f.RandomRadius}), ""
++	case "fav-save":
++		lon, okLon := parseQueryFloat(q.Get("lon"))
++		lat, okLat := parseQueryFloat(q.Get("lat"))
++		if !okLon || !okLat {
++			return respond(map[string]any{"success": false, "error": "缺少 lon/lat 参数"}), ""
++		}
++		acc := 25
++		if v, ok := parseQueryFloat(q.Get("acc")); ok && v > 0 {
++			acc = int(v)
++		}
++		radius := 0.0
++		if v, ok := parseQueryFloat(q.Get("randomRadius")); ok && v >= 0 {
++			radius = v
++		}
++		f := favorite{Name: q.Get("name"), Longitude: lon, Latitude: lat, Accuracy: acc, RandomRadius: radius}
++		if err := s.FavSave(f); err != nil {
++			return respond(map[string]any{"success": false, "error": err.Error()}), ""
++		}
++		return respond(map[string]any{"success": true, "favorites": s.Favorites()}), ""
+ 	default:
+ 		lonStr := q.Get("lon")
+ 		if lonStr == "" {
+@@ -281,6 +434,265 @@ func (s *stateStore) settingsJSON(r *http.Request) ([]byte, string) {
+ 	}
+ }
+ 
++// ---- 分享导入（快捷指令分享页直调）----
++// GET /reloc-settings/save?action=import-apple&url=<URL编码的分享链接或文本>
++// 服务端解析坐标、GCJ-02 转 WGS84、储存为当前目标，有名称自动收藏。
++
++type importResult struct {
++	Name      string
++	Latitude  float64
++	Longitude float64
++	Converted bool
++}
++
++var sharedURLRe = regexp.MustCompile(`(?i)(?:https?://|maps://|map://)[^\s"'<>]+`)
++var coordPairRe = regexp.MustCompile(`(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)`)
++
++func parseCoordPair(v string) (lat, lon float64, ok bool) {
++	m := coordPairRe.FindStringSubmatch(strings.TrimSpace(v))
++	if m == nil {
++		return 0, 0, false
++	}
++	lat, e1 := strconv.ParseFloat(m[1], 64)
++	lon, e2 := strconv.ParseFloat(m[2], 64)
++	if e1 != nil || e2 != nil || lat < -90 || lat > 90 || lon < -180 || lon > 180 || (lat == 0 && lon == 0) {
++		return 0, 0, false
++	}
++	return lat, lon, true
++}
++
++func gcjToWgs(lat, lon float64) (float64, float64, bool) {
++	if lon < 72.004 || lon > 137.8347 || lat < 0.8293 || lat > 55.8271 {
++		return lat, lon, false
++	}
++	const a = 6378245.0
++	const ee = 0.00669342162296594323
++	tLat := func(x, y float64) float64 {
++		r := -100 + 2*x + 3*y + 0.2*y*y + 0.1*x*y + 0.2*math.Sqrt(math.Abs(x))
++		r += (20*math.Sin(6*x*math.Pi) + 20*math.Sin(2*x*math.Pi)) * 2 / 3
++		r += (20*math.Sin(y*math.Pi) + 40*math.Sin(y/3*math.Pi)) * 2 / 3
++		r += (160*math.Sin(y/12*math.Pi) + 320*math.Sin(y*math.Pi/30)) * 2 / 3
++		return r
++	}
++	tLon := func(x, y float64) float64 {
++		r := 300 + x + 2*y + 0.1*x*x + 0.1*x*y + 0.1*math.Sqrt(math.Abs(x))
++		r += (20*math.Sin(6*x*math.Pi) + 20*math.Sin(2*x*math.Pi)) * 2 / 3
++		r += (20*math.Sin(x*math.Pi) + 40*math.Sin(x/3*math.Pi)) * 2 / 3
++		r += (150*math.Sin(x/12*math.Pi) + 300*math.Sin(x/30*math.Pi)) * 2 / 3
++		return r
++	}
++	wLat, wLon := lat, lon
++	for i := 0; i < 3; i++ {
++		dLat := tLat(wLon-105, wLat-35)
++		dLon := tLon(wLon-105, wLat-35)
++		rad := wLat / 180 * math.Pi
++		magic := 1 - ee*math.Sin(rad)*math.Sin(rad)
++		dLat = dLat * 180 / ((a * (1 - ee)) / (magic * math.Sqrt(magic)) * math.Pi)
++		dLon = dLon * 180 / (a / math.Sqrt(magic) * math.Cos(rad) * math.Pi)
++		wLat = lat - dLat
++		wLon = lon - dLon
++	}
++	return wLat, wLon, true
++}
++
++func truncateRunes(s string, n int) string {
++	r := []rune(strings.TrimSpace(s))
++	if len(r) > n {
++		r = r[:n]
++	}
++	return string(r)
++}
++
++// parseSharedLink 返回 lat/lon/name；无坐标时 nameOnly 非空；短链时 short 非空。
++func parseSharedLink(text string) (lat, lon float64, name, nameOnly, short string, err error) {
++	raw := sharedURLRe.FindString(text)
++	if raw == "" {
++		return 0, 0, "", "", "", errors.New("没认出地图分享链接")
++	}
++	raw = strings.TrimRight(raw, "，。；、）】")
++	lower := strings.ToLower(raw)
++	if strings.HasPrefix(lower, "maps://") || strings.HasPrefix(lower, "map://") {
++		raw = "https://maps.apple.com/" + raw[strings.Index(raw, "://")+3:]
++	}
++	u, e := url.Parse(raw)
++	if e != nil || u.Host == "" {
++		return 0, 0, "", "", "", errors.New("链接无效")
++	}
++	host := strings.ToLower(u.Hostname())
++	p := u.Query()
++	if host == "uri.amap.com" || strings.HasSuffix(host, ".amap.com") {
++		// 高德 position=经度,纬度
++		if v := p.Get("position"); v != "" {
++			parts := strings.Split(v, ",")
++			if len(parts) == 2 {
++				lo, e1 := strconv.ParseFloat(strings.TrimSpace(parts[0]), 64)
++				la, e2 := strconv.ParseFloat(strings.TrimSpace(parts[1]), 64)
++				if e1 == nil && e2 == nil && la >= -90 && la <= 90 && lo >= -180 && lo <= 180 {
++					return la, lo, truncateRunes(p.Get("name"), 40), "", "", nil
++				}
++			}
++		}
++		if q := strings.TrimSpace(p.Get("name")); q != "" {
++			return 0, 0, "", q, "", nil
++		}
++		return 0, 0, "", "", raw, nil
++	}
++	if host != "maps.apple" && host != "maps.apple.com" {
++		return 0, 0, "", "", "", errors.New("只支持 Apple 地图/高德分享链接")
++	}
++	for _, k := range []string{"coordinate", "ll", "center", "daddr", "destination"} {
++		if la, lo, ok := parseCoordPair(p.Get(k)); ok {
++			lat, lon = la, lo
++			break
++		}
++	}
++	name = strings.TrimSpace(p.Get("name"))
++	q := strings.TrimSpace(p.Get("q"))
++	if name == "" && q != "" {
++		if _, _, ok := parseCoordPair(q); !ok {
++			name = q
++		}
++	}
++	if name == "" {
++		name = strings.TrimSpace(strings.Split(p.Get("address"), "\n")[0])
++	}
++	if name == "" {
++		if d := strings.TrimSpace(p.Get("destination")); d != "" {
++			if _, _, ok := parseCoordPair(d); !ok {
++				name = d
++			}
++		}
++	}
++	name = truncateRunes(name, 40)
++	if lat != 0 || lon != 0 {
++		return lat, lon, name, "", "", nil
++	}
++	query := name
++	if query == "" {
++		query = q
++	}
++	if query == "" {
++		query = strings.TrimSpace(p.Get("query"))
++	}
++	if query == "" {
++		query = strings.TrimSpace(p.Get("address"))
++	}
++	if query != "" {
++		return 0, 0, "", query, "", nil
++	}
++	return 0, 0, "", "", raw, nil
++}
++
++func searchPlaceName(query string) (lat, lon float64, err error) {
++	endpoint := "https://nominatim.openstreetmap.org/search?format=json&limit=1&accept-language=zh-CN,zh&q=" + url.QueryEscape(query)
++	client := &http.Client{Timeout: 10 * time.Second}
++	req, e := http.NewRequest(http.MethodGet, endpoint, nil)
++	if e != nil {
++		return 0, 0, e
++	}
++	req.Header.Set("User-Agent", "Reloc2/1.0 (personal location picker)")
++	resp, e := client.Do(req)
++	if e != nil {
++		return 0, 0, errors.New("名称搜索失败: " + e.Error())
++	}
++	defer resp.Body.Close()
++	var results []struct {
++		Lat string `json:"lat"`
++		Lon string `json:"lon"`
++	}
++	if e := json.NewDecoder(io.LimitReader(resp.Body, 64<<10)).Decode(&results); e != nil || len(results) == 0 {
++		return 0, 0, errors.New("链接无坐标，名称也搜不到")
++	}
++	lat, e1 := strconv.ParseFloat(results[0].Lat, 64)
++	lon, e2 := strconv.ParseFloat(results[0].Lon, 64)
++	if e1 != nil || e2 != nil {
++		return 0, 0, errors.New("名称搜索结果无效")
++	}
++	return lat, lon, nil
++}
++
++func (s *stateStore) importSharedLink(text string) (importResult, error) {
++	lat, lon, name, nameOnly, short, err := parseSharedLink(text)
++	if err != nil {
++		return importResult{}, err
++	}
++	if short != "" {
++		final, e := resolveAppleLink(short)
++		if e != nil {
++			return importResult{}, e
++		}
++		lat, lon, name, nameOnly, short, err = parseSharedLink(final)
++		if err != nil || short != "" {
++			return importResult{}, errors.New("短链没解析出坐标")
++		}
++	}
++	alreadyWgs := false
++	if nameOnly != "" {
++		lat, lon, err = searchPlaceName(nameOnly)
++		if err != nil {
++			return importResult{}, err
++		}
++		name = truncateRunes(nameOnly, 40)
++		alreadyWgs = true // Nominatim 是 WGS84，不再转
++	}
++	wLat, wLon, converted := lat, lon, false
++	if !alreadyWgs {
++		wLat, wLon, converted = gcjToWgs(lat, lon)
++	}
++	radius := 0.0
++	if err := s.Save(wLon, wLat, 25, &radius); err != nil {
++		return importResult{}, err
++	}
++	if name != "" {
++		_ = s.FavSave(favorite{Name: name, Longitude: wLon, Latitude: wLat, Accuracy: 25, RandomRadius: 0})
++	}
++	return importResult{Name: name, Latitude: wLat, Longitude: wLon, Converted: converted}, nil
++}
++
++// resolveAppleLink 跟随 Apple 地图短链（maps.apple/…）重定向，返回最终长链。
++// 只允许 Apple 地图域名，防止被当成任意 URL 跳转器。
++func resolveAppleLink(raw string) (string, error) {
++	u, err := url.Parse(strings.TrimSpace(raw))
++	if err != nil || u.Host == "" {
++		return "", errors.New("链接无效")
++	}
++	if u.Scheme != "https" && u.Scheme != "http" {
++		return "", errors.New("只支持 Apple 地图链接")
++	}
++	u.Scheme = "https"
++	allowed := func(h string) bool {
++		h = strings.ToLower(h)
++		return h == "maps.apple" || h == "maps.apple.com"
++	}
++	if !allowed(u.Hostname()) {
++		return "", errors.New("只支持 Apple 地图链接")
++	}
++	client := &http.Client{
++		Timeout: 10 * time.Second,
++		CheckRedirect: func(req *http.Request, via []*http.Request) error {
++			if len(via) >= 5 {
++				return errors.New("重定向太多")
++			}
++			if !allowed(req.URL.Hostname()) {
++				return errors.New("重定向到非 Apple 域名")
++			}
++			return nil
++		},
++	}
++	req, err := http.NewRequest(http.MethodGet, u.String(), nil)
++	if err != nil {
++		return "", err
++	}
++	req.Header.Set("User-Agent", "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15")
++	resp, err := client.Do(req)
++	if err != nil {
++		return "", errors.New("短链解析失败: " + err.Error())
++	}
++	defer resp.Body.Close()
++	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10))
++	return resp.Request.URL.String(), nil
++}
++
+ func addSettingsHeaders(h http.Header) {
+ 	h.Set("Content-Type", "application/json; charset=utf-8")
+ 	h.Set("Access-Control-Allow-Origin", "*")
+diff --git a/web/index.html b/web/index.html
+index be8c60b..125ab82 100644
+--- a/web/index.html
++++ b/web/index.html
+@@ -6,7 +6,7 @@
+ <meta name="apple-mobile-web-app-capable" content="yes">
+ <meta name="apple-mobile-web-app-title" content="Reloc">
+ <meta name="format-detection" content="telephone=no">
+-<title>Reloc(SSL By Pass) · 选点</title>
++<title>Reloc · 选点</title>
+ <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ctext y='26' font-size='26'%3E%F0%9F%93%8D%3C/text%3E%3C/svg%3E">
+ <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous"/>
+ <style>
+@@ -64,6 +64,22 @@ main { max-width: 640px; margin: 0 auto; padding: 14px 16px 28px; }
+   background: #fff;
+ }
+ .search-row input:focus { border-color: var(--blue); }
++.top-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
++.top-grid .col { min-width: 0; }
++.stack-row { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
++.stack-row input {
++  width: 100%;
++  min-width: 0;
++  padding: 11px 12px;
++  border: 1px solid #d1d1d6;
++  border-radius: 10px;
++  font-size: 15px;
++  outline: none;
++  background: #fff;
++}
++.stack-row input:focus { border-color: var(--blue); }
++.top-grid .btn { width: 100%; }
++#favList .btn { white-space: normal; word-break: break-word; line-height: 1.35; }
+ .btn {
+   border: none;
+   border-radius: 10px;
+@@ -152,18 +168,34 @@ main { max-width: 640px; margin: 0 auto; padding: 14px 16px 28px; }
+ </style>
+ </head>
+ <body>
+-<header>
+-  <h1>Reloc(SSL By Pass) · 选点</h1>
+-  <p>CVE-2026-114015 证书绕过 + Apple 网络定位坐标改写</p>
+-</header>
+ <div id="map"></div>
+ <p id="mapFallback">地图组件加载失败，仍可在下方手动输入经纬度并保存。</p>
+ <main>
+   <section class="card">
+-    <div class="search-row">
+-      <input id="searchInput" type="search" placeholder="搜索地点（如：深圳湾公园）" autocomplete="off" enterkeyhint="search">
+-      <button id="searchBtn" class="btn secondary" type="button">搜索</button>
++    <div class="top-grid">
++      <div class="col">
++        <h2>搜索区域</h2>
++        <div class="stack-row">
++          <input id="searchInput" type="search" placeholder="搜索地点" autocomplete="off" enterkeyhint="search">
++          <button id="searchBtn" class="btn secondary" type="button">搜索</button>
++        </div>
++        <h2>Apple 地图链接</h2>
++        <div class="stack-row">
++          <input id="appleInput" type="url" placeholder="粘贴分享链接，自动储存" autocomplete="off" enterkeyhint="go">
++          <button id="appleBtn" class="btn primary" type="button">解析储存</button>
++        </div>
++      </div>
++      <div class="col">
++        <h2>收藏地点</h2>
++        <div class="stack-row">
++          <input id="favName" type="text" placeholder="给当前坐标起名" autocomplete="off" maxlength="40">
++          <button id="favSaveBtn" class="btn secondary" type="button">收藏当前坐标</button>
++        </div>
++        <div id="favList" style="display:flex;flex-direction:column;gap:8px"></div>
++        <p id="favEmpty" style="font-size:13px;color:var(--gray)">暂无收藏。起名点收藏，以后点名字一键切换。</p>
++      </div>
+     </div>
++    <h2>选择目标</h2>
+     <div class="coords-grid">
+       <label>纬度 (WGS84)
+         <input id="latInput" type="number" inputmode="decimal" step="any" min="-90" max="90" placeholder="22.544577">
+@@ -171,31 +203,18 @@ main { max-width: 640px; margin: 0 auto; padding: 14px 16px 28px; }
+       <label>经度 (WGS84)
+         <input id="lonInput" type="number" inputmode="decimal" step="any" min="-180" max="180" placeholder="113.941140">
+       </label>
+-      <label>精度（米）
+-        <input id="accInput" type="number" inputmode="numeric" step="1" min="1" value="25">
+-      </label>
+-      <label>扰动半径（米，0=关闭）
+-        <input id="radiusInput" type="number" inputmode="decimal" step="1" min="0" value="0">
+-      </label>
+     </div>
+     <div class="actions">
+       <div class="row">
+         <button id="saveBtn" class="btn primary" type="button">储存到设备</button>
+-        <button id="queryBtn" class="btn ghost" type="button">查询当前</button>
++        <button id="copyBtn" class="btn ghost" type="button">复制坐标</button>
+       </div>
+-      <button id="clearBtn" class="btn danger" type="button">清除 / 恢复真实定位</button>
++      <button id="clearBtn" class="btn danger" type="button">恢复真实定位</button>
++      <a class="btn ghost" style="text-align:center;text-decoration:none" href="shortcuts://run-shortcut?name=Reloc%E5%AE%9A%E4%BD%8D%E8%AE%BE%E7%BD%AE">打开定位设置（快捷指令）</a>
++      <p style="font-size:12px;color:var(--gray);line-height:1.5">先在快捷指令建「Reloc定位设置」：打开 URL 填 prefs:root=Privacy&amp;path=LOCATION。储存后关定位服务、飞行 10 秒、再打开定位服务刷新。</p>
+     </div>
+-    <div id="status" class="status">正在读取设备状态…</div>
+-  </section>
+-
+-  <section class="card note">
+-    <h2>使用提示</h2>
+-    <ul>
+-      <li>保存后刷新定位：关闭「定位服务」→ 打开飞行模式（确认 Wi-Fi、蓝牙关闭）→ 等 10 秒 → 关闭飞行模式 → 等代理/VPN 恢复 → 重新打开「定位服务」。</li>
+-      <li>Reloc 只修改 Apple 的 Wi-Fi / 基站网络定位，不是 GPS 硬件定位；室外 GPS 信号强时会回到真实位置。</li>
+-      <li>保存的坐标写入运行本代理的设备；「清除」后恢复真实定位。</li>
+-      <li class="warn-line">仅用于自己拥有或获授权的设备。iOS/iPadOS 27.3.1、18.7.13、17.7.12 起已修复 CVE-2026-114015，无法使用本工具。</li>
+-    </ul>
++    <h2 style="margin-top:12px">当前生效</h2>
++    <div id="status" class="status" style="margin-top:0">正在读取设备状态…</div>
+   </section>
+ </main>
+ <div id="toast" class="toast" role="status" aria-live="polite"></div>
+@@ -209,12 +228,12 @@ main { max-width: 640px; margin: 0 auto; padding: 14px 16px 28px; }
+ 
+   var latInput = document.getElementById('latInput');
+   var lonInput = document.getElementById('lonInput');
+-  var accInput = document.getElementById('accInput');
+-  var radiusInput = document.getElementById('radiusInput');
++  var accInput = { value: 25 };
++  var radiusInput = { value: 0 };
+   var searchInput = document.getElementById('searchInput');
+   var searchBtn = document.getElementById('searchBtn');
+   var saveBtn = document.getElementById('saveBtn');
+-  var queryBtn = document.getElementById('queryBtn');
++  var copyBtn = document.getElementById('copyBtn');
+   var clearBtn = document.getElementById('clearBtn');
+   var statusBox = document.getElementById('status');
+   var toastEl = document.getElementById('toast');
+@@ -346,7 +365,7 @@ main { max-width: 640px; margin: 0 auto; padding: 14px 16px 28px; }
+       '&lat=' + encodeURIComponent(lat) +
+       '&acc=' + encodeURIComponent(acc) +
+       '&randomRadius=' + encodeURIComponent(radius);
+-    apiRequest(params)
++    return apiRequest(params)
+       .then(function (d) {
+         if (d && d.success) {
+           accInput.value = acc;
+@@ -423,15 +442,221 @@ main { max-width: 640px; margin: 0 auto; padding: 14px 16px 28px; }
+   }
+ 
+   saveBtn.addEventListener('click', save);
+-  queryBtn.addEventListener('click', function () { queryActive(true); });
++  copyBtn.addEventListener('click', function () {
++    var lat = parseNum(latInput), lon = parseNum(lonInput);
++    if (!finite(lat) || !finite(lon)) return toast('先选择位置或填写经纬度');
++    var text = lat.toFixed(6) + ', ' + lon.toFixed(6);
++    function done() { toast('已复制：' + text); }
++    if (navigator.clipboard && navigator.clipboard.writeText) {
++      navigator.clipboard.writeText(text).then(done).catch(function () { fallbackCopy(); });
++    } else fallbackCopy();
++    function fallbackCopy() {
++      var ta = document.createElement('textarea');
++      ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
++      document.body.appendChild(ta); ta.select();
++      try { document.execCommand('copy'); done(); } catch (e) { toast('复制失败：' + text, 4000); }
++      document.body.removeChild(ta);
++    }
++  });
+   clearBtn.addEventListener('click', clearSaved);
+   searchBtn.addEventListener('click', searchPlace);
+   searchInput.addEventListener('keydown', function (e) {
+     if (e.key === 'Enter') { e.preventDefault(); searchPlace(); }
+   });
+ 
++  var favName = document.getElementById('favName');
++  var favSaveBtn = document.getElementById('favSaveBtn');
++  var favList = document.getElementById('favList');
++  var favEmpty = document.getElementById('favEmpty');
++
++  function renderFavs(favs) {
++    favList.innerHTML = '';
++    favEmpty.style.display = (favs && favs.length) ? 'none' : 'block';
++    (favs || []).forEach(function (f) {
++      var wrap = document.createElement('span');
++      wrap.style.cssText = 'display:flex;align-items:center;background:#eef4ff;border-radius:10px;overflow:hidden';
++      var use = document.createElement('button');
++      use.type = 'button'; use.className = 'btn ghost'; use.textContent = f.name;
++      use.style.cssText = 'border-radius:0;flex:1;text-align:left'; use.textContent = f.name + '  ' + Number(f.latitude).toFixed(4) + ', ' + Number(f.longitude).toFixed(4);
++      use.addEventListener('click', function () {
++        apiRequest('action=fav-use&name=' + encodeURIComponent(f.name)).then(function (d) {
++          if (d && d.success) {
++            setInputs(Number(d.latitude), Number(d.longitude), 6);
++            accInput.value = d.accuracy || 25;
++            radiusInput.value = d.randomRadius || 0;
++            updateMarker(true);
++            setStatus('已切换到收藏「' + f.name + '」，下次定位生效。请按下方顺序刷新定位。', 'ok');
++            toast('已切换：' + f.name);
++          } else toast('切换失败：' + ((d && d.error) || ''), 3000);
++        }).catch(function () { toast('切换失败：网络错误', 3000); });
++      });
++      var del = document.createElement('button');
++      del.type = 'button'; del.textContent = '×';
++      del.style.cssText = 'border:none;background:transparent;color:var(--red);font-size:16px;padding:0 10px;cursor:pointer';
++      del.addEventListener('click', function () {
++        if (!window.confirm('删除收藏「' + f.name + '」？')) return;
++        apiRequest('action=fav-del&name=' + encodeURIComponent(f.name)).then(function (d) {
++          if (d && d.success) { renderFavs(d.favorites); toast('已删除：' + f.name); }
++          else toast('删除失败', 3000);
++        }).catch(function () { toast('删除失败：网络错误', 3000); });
++      });
++      wrap.appendChild(use); wrap.appendChild(del);
++      favList.appendChild(wrap);
++    });
++  }
++  function loadFavs() {
++    apiRequest('action=fav-list').then(function (d) {
++      if (d && d.success) renderFavs(d.favorites);
++    }).catch(function () {});
++  }
++  favSaveBtn.addEventListener('click', function () {
++    var name = favName.value.trim();
++    var lat = parseNum(latInput), lon = parseNum(lonInput);
++    if (!name) return toast('先给地点起个名');
++    if (!finite(lat) || !finite(lon)) return toast('先选择位置或填写经纬度');
++    var acc = parseNum(accInput); if (!finite(acc) || acc <= 0) acc = 25;
++    var radius = parseNum(radiusInput); if (!finite(radius) || radius < 0) radius = 0;
++    apiRequest('action=fav-save&name=' + encodeURIComponent(name) + '&lon=' + encodeURIComponent(lon) +
++      '&lat=' + encodeURIComponent(lat) + '&acc=' + encodeURIComponent(Math.round(acc)) +
++      '&randomRadius=' + encodeURIComponent(radius)).then(function (d) {
++      if (d && d.success) { renderFavs(d.favorites); favName.value = ''; toast('已收藏：' + name); }
++      else toast('收藏失败：' + ((d && d.error) || ''), 3000);
++    }).catch(function () { toast('收藏失败：网络错误', 3000); });
++  });
++
++
++  var appleInput = document.getElementById('appleInput');
++  var appleBtn = document.getElementById('appleBtn');
++
++  // Apple 地图中国大陆坐标是 GCJ-02，Reloc 要 WGS84，境内自动转回
++  function gcjToWgs(lat, lon) {
++    if (lon < 72.004 || lon > 137.8347 || lat < 0.8293 || lat > 55.8271) return [lat, lon, false];
++    var a = 6378245.0, ee = 0.00669342162296594323;
++    function tLat(x, y) {
++      var r = -100 + 2*x + 3*y + 0.2*y*y + 0.1*x*y + 0.2*Math.sqrt(Math.abs(x));
++      r += (20*Math.sin(6*x*Math.PI) + 20*Math.sin(2*x*Math.PI)) * 2/3;
++      r += (20*Math.sin(y*Math.PI) + 40*Math.sin(y/3*Math.PI)) * 2/3;
++      r += (160*Math.sin(y/12*Math.PI) + 320*Math.sin(y*Math.PI/30)) * 2/3;
++      return r;
++    }
++    function tLon(x, y) {
++      var r = 300 + x + 2*y + 0.1*x*x + 0.1*x*y + 0.1*Math.sqrt(Math.abs(x));
++      r += (20*Math.sin(6*x*Math.PI) + 20*Math.sin(2*x*Math.PI)) * 2/3;
++      r += (20*Math.sin(x*Math.PI) + 40*Math.sin(x/3*Math.PI)) * 2/3;
++      r += (150*Math.sin(x/12*Math.PI) + 300*Math.sin(x/30*Math.PI)) * 2/3;
++      return r;
++    }
++    var wLat = lat, wLon = lon;
++    for (var i = 0; i < 3; i++) {
++      var dLat = tLat(wLon - 105, wLat - 35), dLon = tLon(wLon - 105, wLat - 35);
++      var rad = wLat / 180 * Math.PI, magic = 1 - ee * Math.sin(rad) * Math.sin(rad);
++      dLat = dLat * 180 / ((a * (1 - ee)) / (magic * Math.sqrt(magic)) * Math.PI);
++      dLon = dLon * 180 / (a / Math.sqrt(magic) * Math.cos(rad) * Math.PI);
++      wLat = lat - dLat; wLon = lon - dLon;
++    }
++    return [wLat, wLon, true];
++  }
++
++  function parsePair(v) {
++    if (!v) return null;
++    var m = String(v).match(/(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)/);
++    if (!m) return null;
++    var lat = Number(m[1]), lon = Number(m[2]);
++    if (!finite(lat) || !finite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) return null;
++    if (lat === 0 && lon === 0) return null;
++    return [lat, lon];
++  }
++
++  // 返回 {lat,lon,name} / {nameOnly} / null。支持 ll、coordinate、center、daddr、destination
++  function parseAppleLink(text) {
++    var m = String(text || '').match(/(?:https?:\/\/|maps:\/\/|map:\/\/)[^\s"'<>]+/i);
++    if (!m) return null;
++    var raw = m[0].replace(/[，。；、）】]+$/, '');
++    if (/^(maps|map):\/\//i.test(raw)) raw = raw.replace(/^(maps|map):\/\//i, 'https://maps.apple.com/');
++    var u;
++    try { u = new URL(raw); } catch (e) { return null; }
++    if (!/(^|\.)maps\.apple(\.com)?$/i.test(u.hostname)) return null;
++    var p = u.searchParams;
++    var pair = parsePair(p.get('coordinate')) || parsePair(p.get('ll')) ||
++      parsePair(p.get('center')) || parsePair(p.get('daddr')) || parsePair(p.get('destination'));
++    var name = (p.get('name') || '').trim();
++    var q = (p.get('q') || '').trim();
++    if (!name && q && !parsePair(q)) name = q;
++    if (!name) name = (p.get('address') || '').split('\n')[0].trim();
++    if (!name && p.get('destination') && !parsePair(p.get('destination'))) name = p.get('destination').trim();
++    if (pair) return { lat: pair[0], lon: pair[1], name: name.slice(0, 40) };
++    var query = name || q || (p.get('query') || '').trim() || (p.get('address') || '').trim();
++    if (query) return { nameOnly: query };
++    return { short: raw };
++  }
++
++  function storeApple(parsed) {
++    var conv = gcjToWgs(parsed.lat, parsed.lon);
++    setInputs(conv[0], conv[1], 6);
++    updateMarker(true);
++    if (parsed.name) favName.value = parsed.name;
++    return Promise.resolve(save()).then(function () {
++      var note = (parsed.name ? '「' + parsed.name + '」' : '') + (conv[2] ? '（GCJ-02 已转 WGS84）' : '');
++      if (parsed.name) {
++        return apiRequest('action=fav-save&name=' + encodeURIComponent(parsed.name) +
++          '&lon=' + encodeURIComponent(conv[1].toFixed(6)) + '&lat=' + encodeURIComponent(conv[0].toFixed(6)) +
++          '&acc=25&randomRadius=0').then(function (d) {
++          if (d && d.success) renderFavs(d.favorites);
++          toast('已解析并储存' + note + '，已收藏', 3600);
++          setStatus('Apple 地图链接已储存' + note + '：纬度 ' + conv[0].toFixed(6) + '，经度 ' + conv[1].toFixed(6) + '。下次定位生效。', 'ok');
++        }).catch(function () { toast('已储存' + note + '，收藏失败', 3600); });
++      }
++      toast('已解析并储存' + note, 3600);
++      setStatus('Apple 地图链接已储存' + note + '：纬度 ' + conv[0].toFixed(6) + '，经度 ' + conv[1].toFixed(6) + '。下次定位生效。', 'ok');
++    });
++  }
++
++  function handleApple() {
++    var text = appleInput.value.trim();
++    if (!text) return toast('先粘贴 Apple 地图分享链接');
++    var parsed = parseAppleLink(text);
++    if (!parsed) return toast('没认出 Apple 地图链接', 3200);
++    appleBtn.disabled = true; appleBtn.textContent = '解析中…';
++    function done() { appleBtn.disabled = false; appleBtn.textContent = '解析储存'; }
++    if (parsed.lat !== undefined) { storeApple(parsed).then(done, done); return; }
++    if (parsed.nameOnly) {
++      // 链接只有名称/地址（place-id 型）：按名称搜到坐标再自动储存
++      searchInput.value = parsed.nameOnly;
++      fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&accept-language=zh-CN,zh&q=' + encodeURIComponent(parsed.nameOnly))
++        .then(function (r) { return r.json(); })
++        .then(function (results) {
++          if (!results || !results.length) { toast('链接无坐标，名称也搜不到：' + parsed.nameOnly.slice(0, 30), 4000); return; }
++          return storeApple({ lat: Number(results[0].lat), lon: Number(results[0].lon), name: parsed.nameOnly.slice(0, 40) });
++        })
++        .catch(function () { toast('链接无坐标，名称搜索失败', 3600); })
++        .then(done, done);
++      return;
++    }
++    // 短链：服务端跟重定向拿长链再解析
++    var m = text.match(/https?:\/\/[^\s"'<>]+/i);
++    apiRequest('action=resolve-apple&url=' + encodeURIComponent(m ? m[0] : text))
++      .then(function (d) {
++        if (d && d.success && d.url) {
++          var again = parseAppleLink(d.url);
++          if (again && again.lat !== undefined) return storeApple(again);
++          if (again && again.nameOnly) { appleInput.value = d.url; done(); handleApple(); return; }
++        }
++        toast('短链没解析出坐标：' + ((d && d.error) || '请在地图里重新分享复制链接'), 4200);
++      })
++      .catch(function () { toast('短链解析失败，请重新分享复制链接', 3600); })
++      .then(done, done);
++  }
++  appleBtn.addEventListener('click', handleApple);
++  appleInput.addEventListener('keydown', function (e) {
++    if (e.key === 'Enter') { e.preventDefault(); handleApple(); }
++  });
++  appleInput.addEventListener('paste', function () {
++    setTimeout(function () { if (appleInput.value.trim()) handleApple(); }, 60);
++  });
++
+   initMap();
+   queryActive(false);
++  loadFavs();
+ })();
+ </script>
+ </body>

@@ -24,8 +24,12 @@ for m in shellscaled ssh_gateway; do
 done
 chmod 700 "$ROOT" "$ROOT/ssh" "$ROOT/ts" "$ROOT/ts/state" "$ROOT/ts/run" "$ROOT/logs" 2>/dev/null
 chmod 600 "$ROOT/ts/state/tailscaled.state" "$ROOT/ssh/authorized_keys" "$ROOT/ssh/password_hash" "$ROOT/ssh/host_key" 2>/dev/null
+chmod 600 "$ROOT/ssh/host_key.db" 2>/dev/null
 set_perm_recursive "$MODPATH" 0 0 0755 0644
 set_perm "$MODPATH/bin/sshgw" 0 0 0755
+set_perm "$MODPATH/bin/dropbear" 0 0 0755
+set_perm "$MODPATH/bin/dropbearkey" 0 0 0755
+set_perm "$MODPATH/bin/sftp-server" 0 0 0755
 set_perm "$MODPATH/bin/tailscaled" 0 0 0755
 set_perm "$MODPATH/bin/tailscale" 0 0 0755
 set_perm "$MODPATH/ctl.sh" 0 0 0755
