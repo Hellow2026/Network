@@ -2138,11 +2138,6 @@ window.addEventListener("popstate",window.__earlyBack);})();
     box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 2px 10px color-mix(in srgb,var(--sw-accent) 35%,transparent)}
   #page_home .zone-right .switch input:checked + i:after{background:#fff;
     box-shadow:0 1px 4px color-mix(in srgb,var(--sw-accent) 60%,transparent)}
-  #page_home .zone-right .switch input:indeterminate + i{background:color-mix(in srgb,var(--sw-accent) 45%,transparent);
-    border-color:color-mix(in srgb,var(--sw-accent) 55%,transparent)}
-  #page_home .zone-right .switch input:indeterminate + i:after{background:#fff;
-    transform:translate(calc((var(--sw-w) - var(--sw-knob) - var(--sw-pad) * 2) / 2),-50%);
-    box-shadow:0 1px 4px color-mix(in srgb,var(--sw-accent) 60%,transparent)}
 
   #page_fw .map-card{--sw-accent:#007aff}
   #page_sms .map-card{--sw-accent:#28b463}
@@ -9152,7 +9147,7 @@ function renderSmsChannels(){
   const smsLast=lastParts(state.sms_last);
   box.innerHTML=smsChannels.map((c,i)=>
     `<div class="card map-card name-only${c.enabled?"":" off"}" data-drag-kind="sms" data-idx="${i}" style="--accent:#28b463" onclick="openChanEdit(${i})"><span class="map-name">${esc(c.name||SMS_TYPE_NAME[c.type]||c.type)}</span>${chanLockHtml(c)}<span class="map-sub">发送：${esc([c.bark?"Bark":"",c.email?"邮箱":""].filter(Boolean).join(" / ")||"未开启")}</span><span class="map-sub">最近发送：${esc(smsLast.time||"暂无记录")}</span><div class="map-foot"><span class="badge${c.enabled?" ok":""}">${c.enabled?"已启用":"已停用"}</span><span class="spacer"></span>${scopeBtnHtml("sms",i)}<span class="spacer"></span><span class="switch" onclick="event.stopPropagation()"><input type="checkbox" ${c.enabled?"checked":""} onchange="toggleChan(${i},this.checked)"><i></i></span></div></div>`).join("");
-  renderRecords();syncMaster();} /* 统一 render 出口同步主开关三态 */
+  renderRecords();syncMaster();} /* 统一 render 出口同步主开关 */
 function syncSmsChannels(){return smsChannels;}
 async function toggleChan(i,on){if(!needLocal()){renderSmsChannels();renderZones();return;}
   const c=smsChannels[i];if(!c)return;
@@ -9742,8 +9737,8 @@ function renderRecords(){ // 最近发送记录区：内容不变不重写，防
   if(lhl){const h=`最近发送 <b>${ll2.time||"暂无记录"}</b><br>已启用 <b>${locPrefixes().filter(P=>smsConf[P+"on"]!=="0").length}/${locPrefixes().length}</b> · 已转发 <b>${lo+lf}</b> · 已成功 <b>${lo}</b> · 已失败 <b>${lf}</b>`;
     if(lhl.innerHTML!==h)lhl.innerHTML=h;}}
 function updateFwOnline(){const el=$("fw_online_count");if(el){const h=`在线 <b>${runCount()}</b>`;if(el.innerHTML!==h)el.innerHTML=h;}}
-/* 主开关格局:三态(全开 checked/部分 indeterminate/全关 unchecked),点半开先补齐全开、再点才全关;
-   总关前把启用子集快照存 smsConf master_prev_<kind>,总开(从全关)恢复子集、无快照才全开;
+/* 主开关格局:纯两态(有任一开=checked/全关 unchecked),点关全关、点开恢复;
+   总关前把启用子集快照存 smsConf master_prev_<kind>,总开恢复子集、无快照才全开;
    口径与徽章有效判定统一:短信/邮件按有效通道/账号计,定位=总闸开+至少一策略开 */
 function masterKey(kind,x){return kind==="fw"?x.name:kind==="sms"?(x.name||"")+"|"+(x.type||"")+"|"+(x.url||""):(x.name||"")+"|"+(x.from||"");} /* 按 name 存取,sms/mail 同名再用 type+url/from 消歧 */
 function masterItems(kind){return kind==="fw"?mappings:kind==="sms"?smsChannels:mailAccounts;}
@@ -9751,22 +9746,23 @@ function smsChanEffective(c){return !!(c.enabled&&c.url&&(effChan(c).bark||(effC
 function mailAcctEffective(a){return !!(acctImapReady(a)&&((effAcct(a).bark&&smsChannels.some(c=>c.enabled&&c.url))||(effAcct(a).email&&acctSmtpComplete(a))));}
 function locAnyStrategyOn(){return locPrefixes().some(P=>smsConf[P+"on"]!=="0");}
 function locEffectiveOn(){return smsConf.loc_enabled==="1"&&locAnyStrategyOn();}
-function masterState(kind){let total=0,on=0;
-  if(kind==="fw"){total=mappings.length;on=mappings.filter(m=>m.enabled).length;}
-  else if(kind==="sms"){const rows=smsChannels.filter(c=>c.url);total=rows.length;on=rows.filter(smsChanEffective).length;}
-  else if(kind==="mail"){const rows=mailAccounts.filter(a=>a.from||a.imap_host||a.smtp_host);total=rows.length;on=rows.filter(mailAcctEffective).length;}
-  else{const ps=locPrefixes();total=ps.length;on=smsConf.loc_enabled==="1"?ps.filter(P=>smsConf[P+"on"]!=="0").length:0;}
-  return{total:total,on:on,all:total>0&&on>=total,partial:on>0&&on<total,off:on===0};}
+function relocEngineOn(){return reloc2Idx()>=0&&!!(reloc2State&&reloc2State.known&&!reloc2State.unknown&&reloc2State.enabled);} /* Reloc 卡开关=引擎状态,与映射条目 enabled 分开 */
+function masterOnCount(kind){let on=0;
+  if(kind==="fw"){on=mappings.filter(m=>m.enabled).length;if(typeof reflectState!=="undefined"&&reflectState&&reflectState.card!==false&&reflectState.enabled)on++;if(relocEngineOn()&&!mappings[reloc2Idx()].enabled)on++;} /* loopback/Reloc引擎也是映射策略组,计入开启数 */
+  else if(kind==="sms")on=smsChannels.filter(smsChanEffective).length;
+  else if(kind==="mail")on=mailAccounts.filter(mailAcctEffective).length;
+  else on=smsConf.loc_enabled==="1"?locPrefixes().filter(P=>smsConf[P+"on"]!=="0").length:0;
+  return on;}
 function masterSubset(kind){ /* 当前启用子集:快照与回滚基线同口径 */
   if(kind==="loc")return{gate:smsConf.loc_enabled==="1",on:locPrefixes().filter(P=>smsConf[P+"on"]!=="0")};
-  return{gate:true,on:masterItems(kind).filter(x=>x.enabled).map(x=>masterKey(kind,x))};}
+  const on=masterItems(kind).filter(x=>x.enabled).map(x=>masterKey(kind,x));if(kind==="fw"&&typeof reflectState!=="undefined"&&reflectState&&reflectState.card!==false&&reflectState.enabled)on.push("__loopback__");if(kind==="fw"&&relocEngineOn())on.push("__reloc__");return{gate:true,on:on};}
 function masterApplySubset(kind,sub){const set=new Set((sub&&sub.on)||[]);
   if(kind==="loc"){smsConf.loc_enabled=sub&&sub.gate?"1":"0";locPrefixes().forEach(P=>{smsConf[P+"on"]=set.has(P)?"1":"0";});return;}
-  masterItems(kind).forEach(x=>{x.enabled=set.has(masterKey(kind,x));});}
+  masterItems(kind).forEach(x=>{x.enabled=set.has(masterKey(kind,x));});if(kind==="fw"&&typeof reflectState!=="undefined"&&reflectState&&reflectState.card!==false)reflectState.enabled=set.has("__loopback__");if(kind==="fw"&&reloc2State)reloc2State.enabled=set.has("__reloc__");}
 function masterPrevSubset(kind){try{const v=JSON.parse(smsConf["master_prev_"+kind]||"null");
   return Array.isArray(v)&&v.length&&v.every(x=>typeof x==="string")?v:null;}catch(e){return null;}}
 function masterPersistedSubset(kind){ /* 本次落盘子集,供 toggleChain 更新基线 */
-  if(kind==="fw")return{gate:true,on:Object.keys(lastMapSavedMappings||{}).filter(n=>lastMapSavedMappings[n])};
+  if(kind==="fw"){const on=Object.keys(lastMapSavedMappings||{}).filter(n=>lastMapSavedMappings[n]);if(typeof reflectState!=="undefined"&&reflectState&&reflectState.card!==false&&reflectState.enabled)on.push("__loopback__");if(relocEngineOn())on.push("__reloc__");return{gate:true,on:on};}
   if(kind==="loc"){const conf=lastSmsSavedConf||smsConf; /* 用落盘 conf 算,不被后续乐观拨动污染 */
     return{gate:conf.loc_enabled==="1",on:locPrefixes(conf).filter(P=>conf[P+"on"]!=="0")};}
   const snap=lastSmsSavedSnap;if(!snap)return masterSubset(kind);
@@ -9780,19 +9776,17 @@ function masterRenderKind(kind){
     if(t)t.checked=smsConf[locPrefixOf(editingLoc)+"on"]!=="0";}
   renderZones();}
 function syncMaster(){[["fw","master_fw"],["sms","master_sms"],["mail","master_mail"],["loc","master_loc"]].forEach(([kind,id])=>{
-  const el=$(id);if(!el)return;const st=masterState(kind);
-  el.indeterminate=st.partial;el.checked=st.all;});} /* 半开 checked=false+indeterminate:点按得 on=true 先补齐全开 */
+  const el=$(id);if(!el)return;
+  el.checked=masterOnCount(kind)>0;});} /* 两态:有任一开即开,点按关=全关 */
 async function masterToggle(kind,on){
   const chainKey="master:"+kind,base=masterSubset(kind);
   toggleChainBegin(chainKey,base); /* 纳入 toggleChain 按 kind 成链:连点只在全部落定且最后失败时回滚到落盘基线 */
   let ok=false;
   try{
     if(!needLocal())return;
-    const st=masterState(kind);
     if(kind==="loc"){
       let target;
-      if(on&&st.partial)target=locPrefixes(); /* 半开点按:补齐全部策略 */
-      else if(on){const prev=masterPrevSubset(kind);
+      if(on){const prev=masterPrevSubset(kind);
         target=prev?locPrefixes().filter(P=>prev.includes(P)):[];
         if(!target.length)target=locPrefixes();} /* 全关点按:恢复子集,无快照/快照对不上才全开 */
       else target=[];
@@ -9801,27 +9795,33 @@ async function masterToggle(kind,on){
       if(!on)smsConf.master_prev_loc=JSON.stringify(base.on);
       masterApplySubset(kind,{gate:on,on:target});masterRenderKind(kind);
       ok=await saveSms(false,!on);
-      if(ok)ops("主页开关：定位转发"+(on?(st.partial?"全部开启":"开启"):"全部关闭"));
+      if(ok)ops("主页开关：定位转发"+(on?"开启":"全部关闭"));
     }else if(kind==="fw"){
-      if(on&&st.partial)mappings.forEach(m=>m.enabled=true);
-      else if(on){const prev=masterPrevSubset(kind);
-        if(prev&&mappings.some(m=>prev.includes(m.name)))mappings.forEach(m=>m.enabled=prev.includes(m.name));
-        else mappings.forEach(m=>m.enabled=true);}
-      else{smsConf.master_prev_fw=JSON.stringify(base.on);mappings.forEach(m=>m.enabled=false);}
+      const lbCard=typeof reflectState!=="undefined"&&reflectState&&reflectState.card!==false;
+      let lbTarget=lbCard?reflectState.enabled:null;
+      const rlCard=reloc2Idx()>=0;let rlTarget=rlCard?relocEngineOn():null;
+      if(on){const prev=masterPrevSubset(kind);
+        if(prev&&(mappings.some(m=>prev.includes(m.name))||prev.includes("__loopback__")||prev.includes("__reloc__"))){mappings.forEach(m=>m.enabled=prev.includes(m.name));if(lbCard)lbTarget=prev.includes("__loopback__");if(rlCard)rlTarget=prev.includes("__reloc__")||prev.includes(mappings[reloc2Idx()].name);}
+        else{mappings.forEach(m=>m.enabled=true);if(lbCard)lbTarget=true;if(rlCard)rlTarget=true;}}
+      else{smsConf.master_prev_fw=JSON.stringify(base.on);mappings.forEach(m=>m.enabled=false);if(lbCard)lbTarget=false;if(rlCard)rlTarget=false;}
       mappings.forEach((m,i)=>updateMapCard(i));renderZones();
-      ok=await save(on?(st.partial?"主页开关：映射全部开启":"主页开关：映射开启"):"主页开关：映射全部关闭");
+      ok=await save(on?"主页开关：映射开启":"主页开关：映射全部关闭");
+      if(ok&&lbCard&&lbTarget!==reflectState.enabled){
+        const c=Object.assign({},reflectState,{enabled:lbTarget});
+        reflectState.enabled=lbTarget;render();
+        if(!await applyReflectConf(c,"loopback "+(lbTarget?"开启":"关闭")))ok=false;}
+      if(ok&&rlCard&&rlTarget!==relocEngineOn()){await toggleReloc2(rlTarget);if(relocEngineOn()!==rlTarget)ok=false;}
       if(ok&&!on&&!await saveSms(true,true)) /* 快照在 smsConf,映射保存不写 sms.conf,补小保存落盘 */
         msg("映射已全部关闭，但子集快照保存失败，下次总开将全部开启");
     }else{
       const items=masterItems(kind);
-      if(on&&st.partial)items.forEach(x=>x.enabled=true);
-      else if(on){const prev=masterPrevSubset(kind);
+      if(on){const prev=masterPrevSubset(kind);
         if(prev&&items.some(x=>prev.includes(masterKey(kind,x))))items.forEach(x=>x.enabled=prev.includes(masterKey(kind,x)));
         else items.forEach(x=>x.enabled=true);}
       else{smsConf["master_prev_"+kind]=JSON.stringify(base.on);items.forEach(x=>x.enabled=false);}
       masterRenderKind(kind);
       ok=await saveSms(false,!on);
-      if(ok)ops("主页开关："+(kind==="sms"?"短信":"邮件")+(on?(st.partial?"全部开启":"开启"):"全部关闭"));
+      if(ok)ops("主页开关："+(kind==="sms"?"短信":"邮件")+(on?"开启":"全部关闭"));
     }
   }finally{
     toggleChainEnd(chainKey,ok,ok?masterPersistedSubset(kind):undefined,
