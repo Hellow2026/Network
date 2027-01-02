@@ -4592,7 +4592,6 @@ window.addEventListener("popstate",window.__earlyBack);})();
     border-color:rgba(255,214,10,.58)}}
   /* 状态卡圆形按钮：左清除历史统计，右 Restart */
   #page_home .status-top{gap:8px!important}
-  #page_home .status-main{flex:1 1 auto!important;}
   #page_home .ping-big{display:none!important} /* 延迟数字取消显示，两圆形按钮并行不遮左侧状态 */
   #page_home .status-actions{display:flex!important;align-items:center;gap:7px!important;flex:none!important;margin-left:auto!important}
   #page_home .status-actions .status-circle-btn{flex:none;
@@ -7859,11 +7858,14 @@ html[data-theme="dark"] #form_wrap .modal,html[data-night="1"] #form_wrap .modal
 #page_home .zone-meta .zv{white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
 #page_home [data-zone="fw"] .zone-meta,#page_home [data-zone="loc"] .zone-meta{min-height:76px!important}
 #page_home [data-zone="sms"] .zone-meta,#page_home [data-zone="mail"] .zone-meta{min-height:57px!important}
-#page_home #st_sub{height:18px!important;min-height:18px!important}
 #page_home #cur_visit{min-height:19px!important;height:19px!important;overflow:hidden!important}
-#page_home .status-main{height:42px!important;min-height:42px!important;max-height:42px!important;align-content:flex-start!important}
-#page_home #probe_activity{flex:none!important;order:4!important}
-#page_home #st_sub{flex:1 1 0!important;min-width:0!important;order:3!important}
+html[data-style][data-theme] body #page_home .status-top{align-items:flex-start!important}
+html[data-style][data-theme] body #page_home #pulse{flex:none!important;margin-top:4px!important;transform:none!important}
+html[data-style][data-theme] body #page_home .status-main{flex:1 1 auto!important;min-width:0!important;display:grid!important;grid-template-rows:22px 18px!important;height:40px!important;min-height:40px!important;max-height:40px!important}
+html[data-style][data-theme] body #page_home .status-line1{display:flex!important;align-items:baseline!important;gap:8px!important;min-width:0!important;height:22px!important;overflow:hidden!important}
+html[data-style][data-theme] body #page_home #st_title{flex:none!important;white-space:nowrap!important}
+html[data-style][data-theme] body #page_home #mod_size{flex:none!important;white-space:nowrap!important;margin:0!important}
+html[data-style][data-theme] body #page_home #st_sub,html[data-style][data-theme] body #page_home #probe_activity{grid-row:2!important;grid-column:1!important;height:18px!important;line-height:18px!important;margin:0!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
 </style>
 </head>
 <body>
@@ -7871,8 +7873,8 @@ html[data-theme="dark"] #form_wrap .modal,html[data-night="1"] #form_wrap .modal
 <div class="page on" id="page_home">
 <div class="card status-card" id="status_card" onclick="tapStatus()">
   <div class="status-top"><div class="pulse" id="pulse"></div>
-    <div class="status-main"><div class="status-title" id="st_title">读取中…</div>
-    <div class="status-sub" id="st_sub">界面已打开，状态随后刷新</div><span id="probe_activity">等待探活</span></div><div class="ping-big bad" id="st_stable">--</div><div class="btnrow status-actions"><button type="button" class="btn plain status-circle-btn clear-stats-btn" onclick="event.stopPropagation();clearHistoryStats()" title="Clear" aria-label="Clear"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9 7V5h6v2"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v5M14 11v5"/></svg><svg class="md-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg><span>Clear</span></button><button type="button" class="btn plain status-circle-btn restart-circle-btn" onclick="event.stopPropagation();restartAll()" title="Restart" aria-label="Restart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v8"/><path d="M6.3 6.3a8 8 0 1 0 11.4 0"/></svg><svg class="md-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3h-2v10h2V3zm4.83 2.17l-1.42 1.42C17.99 7.86 19 9.81 19 12c0 3.87-3.13 7-7 7s-7-3.13-7-7c0-2.19 1.01-4.14 2.58-5.42L6.17 5.17C4.23 6.82 3 9.26 3 12c0 4.97 4.03 9 9 9s9-4.03 9-9c0-2.74-1.23-5.18-3.17-6.83z"/></svg><span>Restart</span></button></div></div>
+    <div class="status-main"><div class="status-line1"><span class="status-title" id="st_title">读取中…</span><span id="mod_size">占用 …</span></div>
+    <div class="status-sub" id="st_sub"></div><span id="probe_activity">探活 …</span></div><div class="ping-big bad" id="st_stable">--</div><div class="btnrow status-actions"><button type="button" class="btn plain status-circle-btn clear-stats-btn" onclick="event.stopPropagation();clearHistoryStats()" title="Clear" aria-label="Clear"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9 7V5h6v2"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v5M14 11v5"/></svg><svg class="md-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg><span>Clear</span></button><button type="button" class="btn plain status-circle-btn restart-circle-btn" onclick="event.stopPropagation();restartAll()" title="Restart" aria-label="Restart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v8"/><path d="M6.3 6.3a8 8 0 1 0 11.4 0"/></svg><svg class="md-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3h-2v10h2V3zm4.83 2.17l-1.42 1.42C17.99 7.86 19 9.81 19 12c0 3.87-3.13 7-7 7s-7-3.13-7-7c0-2.19 1.01-4.14 2.58-5.42L6.17 5.17C4.23 6.82 3 9.26 3 12c0 4.97 4.03 9 9 9s9-4.03 9-9c0-2.74-1.23-5.18-3.17-6.83z"/></svg><span>Restart</span></button></div></div>
   <div class="statgrid">
     <div class="stat"><b id="st_run">-</b><span id="st_run_label">当前已连通</span></div>
     <div class="stat"><b id="st_sms">-</b><span id="st_sms_label">已转发短信</span></div>
@@ -8101,7 +8103,7 @@ html[data-theme="dark"] #form_wrap .modal,html[data-night="1"] #form_wrap .modal
 </div>
 <div class="loc-part-note">触发后按间隔重发坐标，解锁停；低电量发最后位置</div>
 </div>
-<div class="loc-note" id="loc_note" style="display:none"><div class="loc-help-row"><span class="loc-help-k">开关</span><span class="loc-help-v">主页定位卡总开关和策略开关都开才生效；改完点保存并生效。</span></div><div class="loc-help-row"><span class="loc-help-k">远程指令</span><span class="loc-help-v">只认指定联系人发来的暗号。定位、拍照、响铃各有开关和暗号，可共用；共用时一条暗号同时触发。</span></div><div class="loc-help-row"><span class="loc-help-k">定位</span><span class="loc-help-v">按勾选发送坐标、电量、地图链接或自定义内容，可经 Bark、邮箱、短信回传。短信收费，点短信/SMS 切换中文（一条 70 字符）或英文（一条 160 字符），旁边开关只控开/关。坐标、地图链接两种方式都保留，不用地图链接的人靠坐标查；如果选了地图链接，链接里已包含坐标，可以不开坐标项省字。坐标与地图链接数字不同是坐标系差：手机原始坐标套公式加上偏移（几百米，随地点变、没有固定值）就换算成国内地图的火星坐标，换算后与链接里的坐标重合。所以数字差几百米不是定位偏，点开链接落点准确。想自己验算，点开自部署坐标工具 <a href="https://hellowcoord.xjtz.workers.dev" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline;word-break:break-all">hellowcoord.xjtz.workers.dev</a> 即可在线换算（浏览器本地算、不上传；也可搜「WGS84 转 GCJ02 坐标转换工具」用公开工具）。</span></div><div class="loc-help-row"><span class="loc-help-k">拍照</span><span class="loc-help-v">拍前摄，照片经邮箱附件或 WebDAV 回传；没网排队，联网补发。</span></div><div class="loc-help-row"><span class="loc-help-k">响铃</span><span class="loc-help-v">盖过静音、音量拉满、响完恢复；可勾闪光、振动。勾即发，第一次暗号就响；不勾等下一条。</span></div><div class="loc-help-row"><span class="loc-help-k">锁定</span><span class="loc-help-v">任意指令触发后收起通知栏并守飞行模式、Wi-Fi 和移动数据；正确解锁后解除。</span></div><div class="loc-help-row"><span class="loc-help-k">自动提醒</span><span class="loc-help-v">错密每错一次拍一组；关机拍照在电源菜单出现时拍，强制断电拍不到。重发坐标和低电量提醒须勾选后按所选间隔或阈值生效。</span></div><div class="loc-help-row"><span class="loc-help-k">测试</span><span class="loc-help-v">取真实坐标发送；不勾真实数据只发 Bark 或邮箱，勾了才发短信和拍照。</span></div><div class="loc-help-row"><span class="loc-help-k">注意</span><span class="loc-help-v">没信号、关机或拔卡时无法触发。暗号设得难猜；照片含定位信息，不要转发原图。</span></div></div>
+<div class="loc-note" id="loc_note" style="display:none"><div class="loc-help-row"><span class="loc-help-k">开关</span><span class="loc-help-v">主页定位卡总开关和策略开关都开才生效；改完点保存并生效。</span></div><div class="loc-help-row"><span class="loc-help-k">远程指令</span><span class="loc-help-v">只认指定联系人发来的暗号。定位、拍照、响铃各有开关和暗号，可共用；共用时一条暗号同时触发。</span></div><div class="loc-help-row"><span class="loc-help-k">定位</span><span class="loc-help-v">按勾选发送坐标、电量、地图链接或自定义内容，可经 Bark、邮箱、短信回传。短信收费，点短信/SMS 切换中文（一条 70 字符）或英文（一条 160 字符），旁边开关只控开/关。坐标、地图链接两种方式都保留，不用地图链接的人靠坐标查；如果选了地图链接，链接里已包含坐标，可以不开坐标项省字。坐标与地图链接数字不同是坐标系差：手机原始坐标套公式加上偏移（几百米，随地点变、没有固定值）就换算成国内地图的火星坐标，换算后与链接里的坐标重合。所以数字差几百米不是定位偏，点开链接落点准确。想自己验算，可搜「WGS84 转 GCJ02 坐标转换工具」用公开工具在线换算，或自行部署坐标工具后使用自己的地址。</span></div><div class="loc-help-row"><span class="loc-help-k">拍照</span><span class="loc-help-v">拍前摄，照片经邮箱附件或 WebDAV 回传；没网排队，联网补发。</span></div><div class="loc-help-row"><span class="loc-help-k">响铃</span><span class="loc-help-v">盖过静音、音量拉满、响完恢复；可勾闪光、振动。勾即发，第一次暗号就响；不勾等下一条。</span></div><div class="loc-help-row"><span class="loc-help-k">锁定</span><span class="loc-help-v">任意指令触发后收起通知栏并守飞行模式、Wi-Fi 和移动数据；正确解锁后解除。</span></div><div class="loc-help-row"><span class="loc-help-k">自动提醒</span><span class="loc-help-v">错密每错一次拍一组；关机拍照在电源菜单出现时拍，强制断电拍不到。重发坐标和低电量提醒须勾选后按所选间隔或阈值生效。</span></div><div class="loc-help-row"><span class="loc-help-k">测试</span><span class="loc-help-v">取真实坐标发送；不勾真实数据只发 Bark 或邮箱，勾了才发短信和拍照。</span></div><div class="loc-help-row"><span class="loc-help-k">注意</span><span class="loc-help-v">没信号、关机或拔卡时无法触发。暗号设得难猜；照片含定位信息，不要转发原图。</span></div></div>
 <div class="btnrow loc-btnrow"><button class="btn loc-save" onclick="saveLoc()">保存并生效</button><button type="button" class="btn plain loc-test-btn" onclick="testLoc()">测试</button><button type="button" class="btn plain btn-danger loc-del-btn" id="loc_del_btn" onclick="delLocStrategy()">删除策略</button></div>
 </div><div class="group-sub-line loc-sub-line">一个策略一套指令</div></div>
 </div>
@@ -8893,8 +8895,7 @@ function reloc2Parse(o){const b=(String(o||"").match(/bind=(100\.[0-9.]+):(\d+):
   return {known:known,unknown:!known,enabled:/enabled=1/.test(o),pid:(String(o||"").match(/pid=(\d+)/)||[])[1]||"",
     ip:b[1]||"",proxyPort:+(String(o||"").match(/proxy_port=(\d+)/)||[])[1]||8463,
     uiPort:+(String(o||"").match(/ui_port=(\d+)/)||[])[1]||8464,
-    modOk:/MITM [^\n]*POST [^\n]*$/.test(String(o||"").trimEnd()), /* 末行是POST且无随后转发失败=改写成功;失败/无记录不打勾 */
-    modTime:(String(o||"").match(/(\d{4}\/\d{2}\/\d{2} \d{2}:\d{2}:\d{2}) MITM [^\n]*POST[^\n]*$/)||[])[1]||""};}
+    modOk:/MITM [^\n]*POST [^\n]*$/.test(String(o||"").trimEnd())};} /* 末行是POST且无随后转发失败=改写成功;失败/无记录不打勾 */
 function loadReloc2(){ /* Reloc2 开关卡:读开关/进程/尾网IP/端口,只读;并发调用共用同一 promise */
   if(reloc2LoadPromise)return reloc2LoadPromise;
   reloc2Busy=true;
@@ -9908,7 +9909,7 @@ function renderZones(){updateFwOnline();syncMaster();renderVisit();
   const _sts=mappings.filter(m=>m.enabled).map(mapState);
   const _badge=probingNow&&!run?"探活进行中":run?run+" 当前已连通":_sts.some(x=>x.k==="bad")?"映射异常":_sts.length?"待机":"当前未连通";
   zone("z_fw_dot","z_fw_badge","z_fw_meta",run?"on":probingNow?"probing":_sts.some(x=>x.k==="bad")?"bad":"",_badge,
-    R([["映射监听",(()=>{const _on=mappings.filter(m=>mapOnline(m));const _rl=relocEngineOn()&&!_on.some(m=>/reloc/i.test(m.name))?`<span class="dev-dot ${reloc2State.pid?"on":"standby"}"></span><span class="app-name">Reloc</span>${reloc2State.modOk?` <span style="color:#1f9d4d;font-weight:700">✓</span>${reloc2State.modTime?` <span class="dev-ms">${reloc2State.modTime.slice(11,16)}</span>`:""}`:""}`:"";return (_on.map(m=>{const _via=_on.length===1?viaOf(m):"";return `<span class="dev-dot ${linkDotCls(m)}"></span><span class="app-name">${esc(m.name)}</span>${_on.length===1&&nodePing[m.node]!=null?` <span class="dev-ms ${nodePing[m.node]<50?"lat-good":nodePing[m.node]<=150?"lat-warn":"lat-bad"}">· ${nodePing[m.node]}ms</span>`:""}${_via?` <span class="via-tag ${_via==="直连"?"via-direct":"via-relay"}">${_via}</span>`:""}`;}).join("、")+(_rl?(_on.length?"、":"")+_rl:""))||"无";})()],["MCP",mcpLampHtml()],["设备列表",devList],["连接状态",connHtml()]]));
+    R([["映射监听",(()=>{const _on=mappings.filter(m=>mapOnline(m));const _rl=relocEngineOn()&&!_on.some(m=>/reloc/i.test(m.name))?`<span class="dev-dot ${reloc2State.pid?"on":"standby"}"></span><span class="app-name">Reloc</span>${reloc2State.modOk?` <span style="color:#1f9d4d;font-weight:700">✓</span>`:""}`:"";return (_on.map(m=>{const _via=_on.length===1?viaOf(m):"";return `<span class="dev-dot ${linkDotCls(m)}"></span><span class="app-name">${esc(m.name)}</span>${_on.length===1&&nodePing[m.node]!=null?` <span class="dev-ms ${nodePing[m.node]<50?"lat-good":nodePing[m.node]<=150?"lat-warn":"lat-bad"}">· ${nodePing[m.node]}ms</span>`:""}${_via?` <span class="via-tag ${_via==="直连"?"via-direct":"via-relay"}">${_via}</span>`:""}`;}).join("、")+(_rl?(_on.length?"、":"")+_rl:""))||"无";})()],["MCP",mcpLampHtml()],["设备列表",devList],["连接状态",connHtml()]]));
   const smsOn=!!smsBarkChannels().length||emailForwardEffective(); // 与发送方式/后端同口径，无可用通道不算开
   const smsBad=smsOn&&smsDaemon===false;
   const smsLast=lastParts(state.sms_last);
@@ -10129,7 +10130,7 @@ function updateHomeStatus(){ // 主页按启用功能综合判断：全好绿、
   const items=[["映射",mapHealth],["短信",smsHealth],["邮件",mailHealth],["定位",locHealth]];
   if(window.__gfProbing!==false&&mappings.some(m=>m.enabled)){const _has=mappings.filter(m=>m.enabled).some(m=>["active","standby"].includes(mapState(m).k));
     pulse.className="pulse "+(_has?"on":"probing");if(card)card.classList.remove("bad","warn","idle");
-    title.textContent=_has?"工作正常":"探活进行中";syncFailQ(false);sub.textContent="";setProbeActivity("探活中 · "+mappings.filter(m=>m.enabled).map(m=>m.name).join("、"));return;}
+    title.textContent=_has?"工作正常":"探活进行中";syncFailQ(false);sub.textContent="";setProbeActivity("探活 …");return;}
   if(items.some(x=>x[1]===null)){ // 超时兜底：8 秒还没读齐就如实显示哪项未知，不无限读取中
     if(!window.__homeWaitSince)window.__homeWaitSince=Date.now();
     if(Date.now()-window.__homeWaitSince<8000){setTimeout(updateHomeStatus,1000);return;}
@@ -10142,7 +10143,7 @@ function updateHomeStatus(){ // 主页按启用功能综合判断：全好绿、
   if(!on.length){pulse.className="pulse";if(card)card.classList.add("idle");
     title.textContent="未启用";syncFailQ(false);sub.textContent="映射、短信、邮件均未启用";lastFailSig="";return;}
   if(!bad.length){pulse.className="pulse on";title.textContent="工作正常";syncFailQ(false);
-    sub.textContent="";if(!$("probe_activity")||!$("probe_activity").textContent)setProbeActivity(state.probe_last?"上次探活 "+String(state.probe_last).slice(11,19):"等待探活");else setProbeActivity($("probe_activity").textContent);lastFailSig="";return;}
+    sub.textContent="";if(!$("probe_activity")||!$("probe_activity").textContent)setProbeActivity(state.probe_last?"探活完成 "+String(state.probe_last).slice(11,19):"探活 …");else setProbeActivity($("probe_activity").textContent);lastFailSig="";return;}
   const detail=bad.map(n=>n==="映射"?(failReasons[0]?failReasons[0].reason:"映射全部不通"):n+(daemonState==="stale"?"守护无响应":"守护未运行")).join("；");
   syncFailQ(true);
   if(bad.length===on.length){pulse.className="pulse bad";if(card)card.classList.add("bad");
@@ -10245,7 +10246,7 @@ async function probeAllInnerRun(){
     if(!snap.enabled)return null;
     if(i)await new Promise(res=>setTimeout(res,i*30)); /* 轻微错开探活 exec 启动 */
     if(!probeStillCurrent(snap)){probeAgain=true;return{unknown:true,stale:true};}
-    paintProbe(snap,"探活中","","probing");setProbeActivity("探活中 · "+snap.name);
+    paintProbe(snap,"探活中","","probing");setProbeActivity("探活 …");
     const t=nodesSnap.get(snap.node);
     const fail=(ms,reason,opts)=>{const f=probeFail(snap,ms,reason,opts);
       const act=mapActive(snap);
@@ -15391,10 +15392,8 @@ html[data-style] body #page_loc .loc-ways3 .loc-sms-opt,html[data-style] body #p
   floatFoot("acct_edit_wrap",[acctRows[acctRows.length-1]]);
   floatFoot("form_wrap",Array.prototype.slice.call(document.querySelectorAll("#form_wrap .form>.btnrow")));
   /* 模块占用:du 本体+数据,动态显示,不写死 */
-  var title=document.getElementById("st_sub");
-  if(title&&!document.getElementById("mod_size")){
-    var sp=document.createElement("span");sp.id="mod_size";sp.textContent="占用 …";
-    title.insertAdjacentElement("afterend",sp);
+  var sp=document.getElementById("mod_size");
+  if(sp){
     var busy=false;
     function updSize(){
       if(busy||typeof exec!=="function")return;busy=true;
@@ -15586,12 +15585,6 @@ html[data-night="1"] .via-tag.via-direct{color:#7ee2a0}html[data-night="1"] .via
 
 @keyframes mcpPulse{0%,100%{box-shadow:0 0 0 0 rgba(40,180,99,.45)}50%{box-shadow:0 0 0 5px rgba(40,180,99,0)}}
 .mcp-lamp-txt{font-weight:700;color:var(--muted)}
-/* 占用移到标题行问号后:标题不独占整行,占用紧跟,探活行固定第二行不遮挡不跳动 */
-
-
-
-#page_home #st_sub{order:3!important}
-#page_home #probe_activity{order:4!important;}
 /* 夜间:邮箱/短信大卡+弹窗统一映射偏暗中性,压掉大片亮绿/亮橙;白天不动,MD与非MD同覆盖 */
 html[data-night="1"] body #page_sms .sms-main,html[data-night="1"] body #page_sms .sms-hist,
 html[data-night="1"] body #page_mail .mail-main,html[data-night="1"] body #page_mail .mail-scan,
@@ -15618,14 +15611,8 @@ html[data-night="1"] body #page_sms .notify-opt:has(input:checked),html[data-nig
  background:linear-gradient(160deg,color-mix(in srgb,#8e8ea8 26%,#1c1c21),color-mix(in srgb,#8e8ea8 12%,#14161d) 82%)!important;
  border-color:rgba(255,255,255,.22)!important;color:#f4f5f7!important}
 </style>
-<script>/* 2026-12-28:占用贴标题问号后 + 面板开着30秒探活一次(只敲接口,不阻塞首屏) */
-(function(){var placeTimer=0;
- function place(){var t=document.getElementById("st_title"),m=document.getElementById("mod_size");
-  if(!t||!m)return false;
-  if(m.previousElementSibling!==t)t.insertAdjacentElement("afterend",m);
-  return m.previousElementSibling===t;}
- if(!place())placeTimer=setInterval(function(){if(document.hidden)return;
-   if(place()){clearInterval(placeTimer);placeTimer=0;}},5000); /* 就位后停 interval,不每 5s 空转 */
+<script>/* 面板开着30秒探活一次(只敲接口,不阻塞首屏) */
+(function(){
  var probeBusy=false;
  setInterval(function(){if(document.hidden||probeBusy)return; /* busy 守卫:上轮 exec 未回不叠发 */
    try{if(typeof exec!=="function"||typeof mappings==="undefined"||!mappings.some(function(x){return x.enabled;}))return;
@@ -16163,11 +16150,6 @@ html[data-night="1"] #form_wrap .modal-foot .btn-danger{color:#ff9a92!important;
 </style>
 <style>
 
-/* 6+7 探活/工作正常标题独占一行不被占用挡;占用移到运行中行右端(垃圾桶旁) */
-#page_home .status-main{display:flex!important;align-items:baseline!important;min-width:0!important}
-#page_home #st_title{white-space:nowrap!important;text-overflow:ellipsis!important}
-#page_home #st_sub{flex:0 1 auto!important;min-width:0!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
-
 /* 2+4 短信/邮箱/映射弹窗:旧float-foot占位66/112px底留白去掉,卡只包参数;
    按钮行已由shell移到卡外下方(shell选择器已兼容float-foot),卡高随内容收 */
 #chan_edit_wrap .modal .form,#acct_edit_wrap .modal .form,#form_wrap .modal .form{padding-bottom:12px!important}
@@ -16254,15 +16236,6 @@ html[data-night="1"]:not([data-style="md"]) :is(#form_wrap,#reflect_wrap) .form 
 #form_wrap .fw-proxy-sub{margin-left:6px!important;font-size:11px!important;font-weight:600!important;opacity:.62!important}
 </style>
 
-<style>/* 2026-12-27 工作正常下方运行中字移除:标题行只留绿灯+工作正常对齐;左下空白显探活活动,占用仍右端;行高固定不伸缩 */
-#page_home #pulse{flex:none!important;}
-#page_home .status-main{align-content:flex-start!important}
-#page_home #st_sub:empty{display:block!important;height:18px!important}
-#page_home #probe_activity{flex:0 1 auto!important;min-width:0!important;height:16px!important;line-height:16px!important;
- font-size:11px!important;font-weight:600!important;color:var(--muted)!important;white-space:nowrap!important;
- overflow:hidden!important;text-overflow:ellipsis!important;text-align:left!important}
-#page_home #mod_size{height:16px!important;line-height:16px!important}
-</style>
 <style>/* 2026-12-27 短信策略组背景调暗参考映射:降白提绿深,同映射卡玻璃深度;MD实色同档调暗,夜间更深 */
 html:not([data-style="md"]) #page_sms #sms_channels .map-card{
  background:linear-gradient(160deg,color-mix(in srgb,#1e8a4c 34%,rgba(255,255,255,.38)),color-mix(in srgb,#28b463 16%,rgba(255,255,255,.16)))!important;
@@ -16765,11 +16738,6 @@ html[data-style="glass"][data-night="1"] body #page_mail #mail_accounts .map-car
 #page_home .zone[data-zone="fw"]{height:clamp(147px,calc(var(--vh,1vh)*15.6 + 19px),161px)!important}
 </style>
 
-<style>/* 2026-12-28 顶部状态卡:灯上调与标题平齐居中,问号缩到与灯同尺寸14px */
-#page_home #pulse{transform:translateY(-11px)!important}
-#page_home .fail-q{width:14px!important;height:14px!important;font-size:9px!important;vertical-align:1px!important}
-</style>
-
 <style>/* 2026-12-28 多彩玻璃夜间:邮箱/短信/定位策略背景统一映射偏暗中性石墨,去主题色残留(左边框/伪元素/脚线) */
 html[data-style="glass"][data-night="1"] body #page_sms .sms-main,
 html[data-style="glass"][data-night="1"] body #page_mail .mail-main,
@@ -16799,14 +16767,6 @@ html[data-style="auto"][data-night="1"] body #page_mail #mail_accounts .map-card
 html[data-style="glass"][data-night="1"] body #page_mail #mail_accounts .map-card .switch input:checked+i{
  background:linear-gradient(145deg,#ffab4a,#f06d00)!important;border-color:rgba(255,122,0,.65)!important;
  box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 2px 10px rgba(255,122,0,.35)!important}
-</style>
-
-<style>/* 2026-12-28 顶部占用固定:问号热区不向右伸盖占用,占用左缘固定不漂移 */
-#page_home .status-main{flex-wrap:wrap!important;column-gap:0!important}
-#page_home #st_title{position:relative!important;overflow:visible!important}
-#page_home .fail-q{position:absolute!important;right:0!important;top:50%!important;transform:translateY(-50%)!important;z-index:3!important}
-#page_home .fail-q::after{content:""!important;position:absolute!important;inset:-9px 0 -9px -9px!important}
-#page_home #mod_size{flex:none!important;text-align:left!important;white-space:nowrap!important;position:relative!important;z-index:1!important}
 </style>
 
 <style>/* 2026-12-28 多彩玻璃/跟随夜间:点进邮箱/短信/定位后策略组页面背景彻底去主题色
@@ -16848,15 +16808,7 @@ html[data-style="glass"][data-night="1"] body #page_fw .map-card::before,html[da
 html[data-style="auto"][data-night="1"] body #page_fw .map-card::before,html[data-style="auto"][data-night="1"] body #page_fw .map-card::after{
  background:none!important;box-shadow:none!important;opacity:0!important}
 </style>
-<style>/* 2026-12-28 探活注释行下移与工作正常拉开,下方留白减小(占用同行对齐) */
-#page_home .status-main{min-height:38px!important}
-#page_home #probe_activity{margin-top:5px!important}
-#page_home #mod_size{margin-top:5px!important}
-</style>
-
 <style>/* 2026-12-28 问号改:占用左移贴标题,问号移垃圾桶旁同大小同风格黄色背景,仅异常跳出;弹窗留白减小内容不遮挡 */
-#page_home #st_title{width:auto!important;flex:none!important}
-#page_home #mod_size{margin-left:8px!important;min-width:0!important}
 #page_home .status-actions .fail-q-btn{background:linear-gradient(145deg,#ffd60a,#f5b301)!important;color:#4a3200!important;
  border-color:rgba(245,179,1,.65)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 2px 10px rgba(245,179,1,.35)!important}
 #page_home .status-actions .fail-q-btn span{display:block!important;font-size:20px!important;font-weight:900!important;line-height:1!important}
@@ -17855,7 +17807,7 @@ html[data-style][data-theme] body #page_home.on.on{gap:11px!important}
 html[data-style][data-theme] body #page_home #home_zones#home_zones{margin-top:0!important}
 html[data-style][data-theme] body #page_home #home_zones .zone.zone.zone{margin:0 0 11px 0!important}
 html[data-style][data-theme] body #page_home #home_zones .zone.zone.zone:last-child{margin-bottom:0!important}
-html[data-style][data-theme] body #page_home #status_card.status-card.status-card{margin:0!important;padding-bottom:6px!important}
+html[data-style][data-theme] body #page_home #status_card.status-card.status-card{margin:0!important;padding-bottom:6px!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.55)!important}
 html[data-style][data-theme] body #fw_groups_visit .ssh-dot,
 html[data-style][data-theme] body #page_home #status_card #cur_visit .ssh-dot{
  width:10px!important;height:10px!important;border-radius:50%!important;flex:none!important;display:inline-block!important}
