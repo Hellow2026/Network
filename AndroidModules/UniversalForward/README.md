@@ -104,3 +104,7 @@ C 组件静态编译后可 UPX 压缩，reloc2 为 Go 构建（AGPL-3.0，
 | 主页 | 映射 | 短信 | 邮件 | 定位 |
 | --- | --- | --- | --- | --- |
 | ![主页](images/panel-home.svg) | ![映射](images/panel-fw.svg) | ![短信](images/panel-sms.svg) | ![邮件](images/panel-mail.svg) | ![定位](images/panel-loc.svg) |
+
+策略组（真机截图）：
+
+![策略组](images/panel-groups.svg)
