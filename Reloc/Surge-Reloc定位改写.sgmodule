@@ -1,7 +1,7 @@
 #!name=Reloc定位改写
 #!desc=定位改写成功后开启Reloc防回弹
 #!icon=https://raw.githubusercontent.com/Reukix/Reloc/main/docs/icon.png
-#!arguments=POLICY:Reloc-TS
+#!arguments=POLICY:Reloc
 #!arguments-desc=POLICY: 五个定位域名走的策略组名，填你配置里指向安卓Reloc的组
 
 [Rule]
